@@ -21,7 +21,7 @@
     view: (() => { try { const v = localStorage.getItem("healthy.view"); return v === "month" || v === "me" ? v : "week"; } catch (_) { return "week"; } })(),
     weekOffset: 0, monthOffset: 0, mineOnly: false,
     editingId: null, photoFile: null, photoRemoved: false, intensity: "normal",
-    bodies: {}, inbody: [], reactions: [],
+    bodies: {}, inbody: [], reactions: [], goals: [],
   };
 
   // ---------- key: 링크의 #k=… 를 이 기기에 저장하고 주소창에서는 지움 ----------
@@ -70,7 +70,7 @@
   };
 
   // 받은 내용이 지금 화면과 같으면 다시 그리지 않음 (1분마다 새로고침할 때 깜빡임·사진 재로딩 방지)
-  const STATE_KEYS = ["me", "members", "entries", "settings", "bodies", "inbody", "reactions", "push"];
+  const STATE_KEYS = ["me", "members", "entries", "settings", "bodies", "inbody", "reactions", "push", "goals"];
   let lastSig = "";
   function apply(data, fromCache) {
     const full = data.me && data.entries;
@@ -85,6 +85,7 @@
     if (data.inbody) S.inbody = data.inbody;
     if (data.reactions) S.reactions = data.reactions;
     if (data.push) S.push = data.push;
+    if (data.goals) S.goals = data.goals;
     S.loaded = true;
     if (!fromCache && data.me && data.entries) saveCache();
     render();
@@ -93,7 +94,7 @@
   // 마지막으로 받은 내용을 이 기기에 저장해 두고, 다음에 열 때 바로 보여줌
   const CACHE_STORE = "healthy.state";
   function saveCache() {
-    const data = { me: S.me, members: S.members, entries: S.entries, settings: S.settings, bodies: S.bodies, inbody: S.inbody, reactions: S.reactions };
+    const data = { me: S.me, members: S.members, entries: S.entries, settings: S.settings, bodies: S.bodies, inbody: S.inbody, reactions: S.reactions, goals: S.goals };
     try { localStorage.setItem(CACHE_STORE, JSON.stringify({ k: KEY, data })); } catch (_) {}
   }
   function readCache() {
@@ -214,6 +215,32 @@
     return `<div class="gauge${big ? " big" : ""}${done >= goal ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(done, goal)}" aria-label="이번 주 목표 ${done}/${goal}일${passN ? `, 기록권 ${passN}일 포함` : ""}">
       <div class="gbar" style="--n:${goal}">${segs.join("")}</div>${big ? `<span class="gpct num">${pct}%</span>` : ""}${extra}
     </div>`;
+  }
+  // --- 개인 목표: 한 칸짜리 배터리 게이지 ---
+  const goalsOf = (memberId) => (S.goals || []).filter((g) => g.memberId === memberId).sort((a, b) => (a.done === b.done ? a.at - b.at : a.done ? 1 : -1));
+  const fmtNum = (n) => Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
+  const BOLT = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" fill="currentColor"/></svg>`;
+  const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
+  function battery(pct, size) {
+    const lv = pct >= 100 ? "full" : pct >= 60 ? "high" : pct >= 25 ? "mid" : "low";
+    return `<span class="batt ${size || ""} ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%"><span class="bfill" style="--p:${pct}%"></span><span class="btxt num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>`;
+  }
+  // 멤버 카드용 짧은 목록 (최대 3개)
+  function cardGoalsHtml(memberId) {
+    const gs = goalsOf(memberId).slice(0, 3);
+    if (!gs.length) return "";
+    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : esc(g.title)}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
+  }
+  // 친구 상세·내 페이지용 목록
+  function goalListHtml(memberId, mine) {
+    const gs = goalsOf(memberId);
+    if (!gs.length) return mine ? `<p class="veil-note">아직 목표가 없어요. ‘+ 목표 추가’로 숫자로 잴 수 있는 목표를 만들어보세요. (예: 스쿼트 500회, 러닝 50km)</p>` : `<p class="veil-note">아직 목표가 없어요.</p>`;
+    return `<div class="glist">${gs.map((g) => `<div class="gitem${g.done ? " done" : ""}">
+        <div class="ghead"><b class="${g.private ? "priv" : ""}">${g.private ? `${LOCK}비공개 목표` : esc(g.title)}</b>${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>` : ""}${g.done ? `<span class="chip good">달성!</span>` : ""}</div>
+        ${battery(g.pct, "lg")}
+        ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}${g.done ? "" : ` · ${esc(fmtNum(Math.max(0, g.target - g.current)))}${esc(g.unit)} 남음`}</small>`}
+        ${mine ? `<div class="row-btns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}">삭제</button></div>` : ""}
+      </div>`).join("")}</div>`;
   }
   const kcalIn = (list, a, b) => list.reduce((t, e) => t + (e.date >= a && e.date <= b ? Number(e.kcal) || 0 : 0), 0);
   // 나만의 한 마디: 비어 있으면 흐린 기본 문구, 내 것은 연필 버튼으로 바로 고침
@@ -339,6 +366,7 @@
           <div class="mscore"><span class="count">${done}<small>/${c.goal}일</small></span>${chip}</div>
           ${goalGauge(r.m.list, mon, c.goal)}
           <div class="dots">${dots}</div>
+          ${isCurrent ? cardGoalsHtml(r.m.id) : ""}
           ${r.kcal ? `<span class="kcalsum">약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
           ${r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}
           ${owed}
@@ -1166,8 +1194,92 @@
     if (ev.target.closest("#meEditBody")) return openBody();
     if (ev.target.closest("#meEditProfile")) return $("#rename").click();
     if (ev.target.closest("#meTheme")) return $("#openTheme").click();
+    const gb = ev.target.closest("[data-goal]");
+    if (gb) return goalAction(gb);
     inbodyAction(ev, "me");
   });
+
+  // --- 개인 목표: 만들기 · 수정 · 진행 기록 ---
+  const GOAL = { id: null };
+  function goalAction(b) {
+    const g = (S.goals || []).find((x) => x.id === b.dataset.id);
+    if (b.dataset.goal === "new") return openGoal(null);
+    if (!g) return;
+    if (b.dataset.goal === "edit") return openGoal(g);
+    if (b.dataset.goal === "add") return openGoalAdd(g);
+    if (b.dataset.goal === "del") deleteGoal(g, b);
+  }
+  function setGoalPub(on) {
+    $("#g-pub").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.v === "Y") === on)));
+    $("#g-pubNote").textContent = on ? "친구들도 목표 이름, 목표 수치, 진행 상황을 모두 볼 수 있어요." : "친구들에게는 ‘비공개 목표’와 진행률(%)만 보여요. 목표 이름과 수치는 나만 봐요.";
+  }
+  function openGoal(g) {
+    GOAL.id = g ? g.id : null;
+    $("#goalTitle").textContent = g ? "목표 수정" : "새 목표";
+    $("#g-title").value = g ? g.title : "";
+    $("#g-target").value = g ? g.target : "";
+    $("#g-unit").value = g ? g.unit : "";
+    $("#g-current").value = g ? g.current : "";
+    $("#g-currentField").hidden = !g;
+    setGoalPub(g ? !!g.public : false);
+    $("#goalErr").hidden = true;
+    openSheet("goalSheet");
+    if (!g) setTimeout(() => $("#g-title").focus(), 50);
+  }
+  $("#g-pub").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-v]"); if (b) setGoalPub(b.dataset.v === "Y"); });
+  $("#g-units").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-u]"); if (b) $("#g-unit").value = b.dataset.u; });
+  const numOk = (v, positive) => v !== "" && Number.isFinite(Number(v)) && (positive ? Number(v) > 0 : Number(v) >= 0);
+  $("#goalForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const err = (t) => { $("#goalErr").textContent = t; $("#goalErr").hidden = false; };
+    const title = $("#g-title").value.trim(), target = $("#g-target").value.trim(), unit = $("#g-unit").value.trim(), current = $("#g-current").value.trim();
+    if (!title) return err("목표 이름을 적어주세요.");
+    if (!numOk(target, true)) return err("목표 수치는 0보다 큰 숫자로 적어주세요.");
+    if (!unit) return err("단위를 적어주세요. (예: 회, 분, km)");
+    if (GOAL.id && !numOk(current, false)) return err("지금까지 한 양은 0 이상인 숫자로 적어주세요.");
+    const pub = $("#g-pub").querySelector('[aria-pressed="true"]').dataset.v === "Y";
+    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub };
+    if (GOAL.id) goal.current = Number(current);
+    const btn = $("#goalSave"); btn.disabled = true;
+    try { apply(await api("saveGoal", { goal })); closeSheets(); toast(GOAL.id ? "목표를 고쳤어요" : "목표를 만들었어요"); }
+    catch (e) { err(errText(e)); }
+    finally { btn.disabled = false; }
+  });
+  function openGoalAdd(g) {
+    GOAL.id = g.id;
+    $("#gaTitle").textContent = g.title;
+    $("#gaInfo").textContent = `지금 ${fmtNum(g.current)} / ${fmtNum(g.target)} ${g.unit}`;
+    $("#ga-unit").textContent = g.unit;
+    $("#ga-amt").value = "";
+    $("#gaErr").hidden = true;
+    openSheet("goalAddSheet");
+    setTimeout(() => $("#ga-amt").focus(), 50);
+  }
+  $("#ga-quick").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-n]"); if (!b) return;
+    $("#ga-amt").value = String((Number($("#ga-amt").value) || 0) + Number(b.dataset.n));
+  });
+  $("#goalAddForm").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const v = $("#ga-amt").value.trim();
+    const minus = ev.submitter && ev.submitter.id === "gaMinus";
+    if (!numOk(v, true)) { $("#gaErr").textContent = "0보다 큰 숫자로 적어주세요."; $("#gaErr").hidden = false; return; }
+    const before = (S.goals.find((x) => x.id === GOAL.id) || {}).done;
+    const btns = ev.currentTarget.querySelectorAll("button[type=submit]"); btns.forEach((b) => (b.disabled = true));
+    try {
+      apply(await api("goalProgress", { id: GOAL.id, add: minus ? -Number(v) : Number(v) }));
+      closeSheets();
+      const after = S.goals.find((x) => x.id === GOAL.id);
+      toast(after && after.done && !before ? "목표 달성! 배터리 100% 충전 완료 ⚡" : minus ? "뺐어요" : "기록했어요");
+    } catch (e) { $("#gaErr").textContent = errText(e); $("#gaErr").hidden = false; }
+    finally { btns.forEach((b) => (b.disabled = false)); }
+  });
+  async function deleteGoal(g, b) {
+    if (!confirm(`‘${g.title}’ 목표를 지울까요? 진행 기록도 함께 지워져요.`)) return;
+    b.disabled = true;
+    try { apply(await api("deleteGoal", { id: g.id })); toast("목표를 지웠어요"); }
+    catch (e) { toast(errText(e)); b.disabled = false; }
+  }
 
   // --- 업적과 레벨: 운동 기록만으로 계산 (모든 멤버에게 같은 결과) ---
   const ICONS = {
@@ -1458,6 +1570,10 @@
       </div>
       ${myGoalHtml(list, c.goal)}
       <section>
+        <h3>내 목표 <button type="button" class="btn" data-goal="new">+ 목표 추가</button></h3>
+        ${goalListHtml(S.me.id, true)}
+      </section>
+      <section>
         <h3>내 운동 요약</h3>
         <div class="tiles">${tiles.map(([l, v, u]) => `<div class="tile"><span>${l}</span><b>${esc(String(v))}${u ? `<small>${u}</small>` : ""}</b></div>`).join("")}</div>
         ${kcal ? `<p class="kcalnote">${KNOTE}</p>` : ""}
@@ -1498,6 +1614,7 @@
     $("#mHead").innerHTML = `${avatar(m)}<div class="who"><b>${esc(m.name || "친구")}</b>${mottoHtml(m)}</div>`;
     $("#mBody").innerHTML = `
       <section><h4>이번 달</h4><p class="bmr">${list.length ? `운동 <b>${days}</b>일 · 총 <b>${esc(fmtMinutes(mins))}</b>${kcal ? ` · 약 <b>${kcal.toLocaleString("ko-KR")}</b>kcal` : ""}` : "이번 달 기록이 아직 없어요."}</p>${kcal ? `<p class="kcalnote">칼로리는 대략적인 추정치(±20~30%)예요.</p>` : ""}</section>
+      ${goalsOf(id).length ? `<section><h4>목표</h4>${goalListHtml(id, false)}</section>` : ""}
       <section><h4>업적</h4>${achievementsHtml(id, false)}</section>
       <section><h4>공개한 정보</h4>${facts ? `<div class="facts">${facts}</div>` : `<p class="veil-note">공개한 몸 정보가 없어요.</p>`}</section>
       <section><h4>인바디</h4>${ib.length ? trendHtml(ib) + `<div class="iblist">${[...ib].reverse().map((r) => inbodyItem(r, false)).join("")}</div>` : `<p class="veil-note">공개한 인바디 기록이 없어요.</p>`}</section>`;

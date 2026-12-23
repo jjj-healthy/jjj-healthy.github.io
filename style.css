@@ -557,3 +557,48 @@ button.passchip { cursor: pointer; }
 .gpast b { text-align: right; font-weight: 600; color: var(--ink); }
 .gpast.ok b { color: var(--good); }
 .gpast .gbar i { height: 6px; }
+
+/* 개인 목표: 배터리 게이지 */
+.batt { --c: var(--accent); position: relative; display: block; height: 22px; border: 2px solid var(--ink); border-radius: 6px; padding: 2px; margin-right: 5px; background: var(--surface); }
+.batt::after { content: ""; position: absolute; right: -6px; top: 50%; width: 3px; height: 45%; transform: translateY(-50%); background: var(--ink); border-radius: 0 2px 2px 0; }
+.batt .bfill { display: block; height: 100%; width: var(--p); min-width: 0; border-radius: 3px; background: var(--c); }
+.batt .btxt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 700; color: var(--ink); text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
+.batt.low { --c: var(--bad); }
+.batt.mid { --c: #E8A317; }
+.batt.high { --c: var(--accent); }
+.batt.full { --c: var(--good); border-color: var(--good); }
+.batt.full::after { background: var(--good); }
+.batt.sm { height: 16px; border-width: 1.5px; border-radius: 4px; padding: 1.5px; }
+.batt.sm::after { right: -5px; width: 2.5px; }
+.batt.sm .btxt { font-size: 10px; }
+.batt.lg { height: 34px; border-width: 2.5px; border-radius: 8px; padding: 3px; margin-right: 7px; }
+.batt.lg::after { right: -8px; width: 4px; }
+.batt.lg .bfill { border-radius: 4px; }
+.batt.lg .btxt { font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .batt .bfill { animation: bcharge .9s cubic-bezier(.3,.7,.3,1) both; }
+  .batt.full .bfill { background: linear-gradient(100deg, var(--c) 35%, color-mix(in srgb, var(--c) 55%, white) 50%, var(--c) 65%) 0 0 / 250% 100%; animation: bcharge .9s cubic-bezier(.3,.7,.3,1) both, bshine 2.6s linear 1s infinite; }
+}
+@keyframes bcharge { from { width: 0; } to { width: var(--p); } }
+@keyframes bshine { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+.cgoals { display: flex; flex-direction: column; gap: 5px; border-top: 1px dashed var(--line); padding-top: 7px; }
+.cgoal { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 6px; font-size: 12px; }
+.cgoal .gt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.priv { color: var(--muted); display: inline-flex; align-items: center; gap: 3px; }
+.glist { display: flex; flex-direction: column; gap: 10px; }
+.gitem { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.gitem.done { border-color: var(--good); }
+.ghead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ghead b { font-size: 15px; margin-right: auto; }
+.gpub { font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 8px; background: var(--line); color: var(--muted); }
+.gpub.on { background: var(--accent-soft); color: var(--accent); }
+.gnum { font-size: 13px; color: var(--muted); }
+.gitem .row-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.btn.danger { color: var(--bad); }
+.seg.two { grid-template-columns: 1fr 1fr; }
+.unitchips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: -6px; }
+.unitchips button { border: 1.5px solid var(--line); background: none; border-radius: 99px; padding: 4px 12px; font-size: 13px; color: inherit; }
+.unitchips button:hover { border-color: var(--accent); color: var(--accent); }
+.amtrow { display: flex; align-items: center; gap: 8px; }
+.amtrow input { flex: 1; min-width: 0; }
+.amtrow b { font-size: 16px; }

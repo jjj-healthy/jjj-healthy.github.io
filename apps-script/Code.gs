@@ -14,7 +14,11 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt'],
 };
+// 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
+const MAX_GOALS = 10;
+const GOAL_MAX_NUM = 1000000000;
 // 몸 정보(members 시트)와 인바디 측정값의 허용 범위
 const BODY_FIELDS = {
   height: { label: '키', min: 100, max: 250 },
@@ -358,6 +362,61 @@ const ACTIONS = {
     return { sent: res.recipients };
   },
 
+  // --- 개인 목표 ---
+  saveGoal: (me, req) => {
+    const src = req.goal || {};
+    const title = String(src.title || '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    const unit = String(src.unit || '').replace(/\s+/g, ' ').trim().slice(0, 10);
+    if (!title) throw fail_('invalid', '목표 이름을 적어주세요.');
+    if (!unit) throw fail_('invalid', '단위를 적어주세요. (예: 회, 분, km)');
+    const target = goalNum_(src.target, '목표 수치는', true);
+    const hasCurrent = src.current !== undefined && src.current !== null && src.current !== '';
+    const current = hasCurrent ? goalNum_(src.current, '지금까지 한 양은', false) : null;
+    withLock_(() => {
+      const t = table_('goals');
+      const now = String(Date.now());
+      const existing = src.id ? ownEntry_(t, me, src.id, false) : null;
+      if (!existing && t.rows.filter((r) => r.memberId === me.id).length >= MAX_GOALS) throw fail_('invalid', '목표는 ' + MAX_GOALS + '개까지 만들 수 있어요. 다 한 목표를 지우고 다시 해주세요.');
+      const cur = current !== null ? current : existing ? Number(existing.current) || 0 : 0;
+      const row = {
+        id: existing ? existing.id : 'g' + uid_(12), memberId: me.id, title, target: String(target), unit,
+        current: String(cur), public: src.public ? 'Y' : '',
+        createdAt: existing ? existing.createdAt : now, updatedAt: now,
+        doneAt: cur >= target ? (existing && existing.doneAt) || now : '',
+      };
+      writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
+    });
+    return stateFor_(me);
+  },
+
+  // 진행 수치 더하기 (빼려면 음수). 여러 기기에서 동시에 눌러도 서로 덮어쓰지 않게 서버에서 더함
+  goalProgress: (me, req) => {
+    const add = Number(req.add);
+    if (!Number.isFinite(add) || add === 0 || Math.abs(add) > GOAL_MAX_NUM) throw fail_('invalid', '숫자를 확인해주세요.');
+    withLock_(() => {
+      const t = table_('goals');
+      const r = ownEntry_(t, me, req.id, false);
+      const target = Number(r.target) || 0;
+      const cur = Math.max(0, Math.round(((Number(r.current) || 0) + add) * 100) / 100);
+      const row = SHEETS.goals.map((c) => r[c]);
+      const now = String(Date.now());
+      row[SHEETS.goals.indexOf('current')] = String(cur);
+      row[SHEETS.goals.indexOf('updatedAt')] = now;
+      row[SHEETS.goals.indexOf('doneAt')] = cur >= target ? r.doneAt || now : '';
+      writeRow_(t.sh, r._row, row);
+    });
+    return stateFor_(me);
+  },
+
+  deleteGoal: (me, req) => {
+    withLock_(() => {
+      const t = table_('goals');
+      const r = ownEntry_(t, me, req.id, false);
+      t.sh.deleteRow(r._row);
+    });
+    return stateFor_(me);
+  },
+
   deleteInbody: (me, req) => {
     let photo = '';
     withLock_(() => {
@@ -505,6 +564,7 @@ function stateFor_(me) {
     reactions: table_('reactions').rows
       .filter((r) => ids[r.memberId] && entryIds[r.entryId])
       .map((r) => ({ entryId: r.entryId, memberId: r.memberId, emoji: r.emoji, at: Number(r.createdAt) || 0 })),
+    goals: goalsOut_(me, ids),
     settings: settingsOut_(),
   };
 }
@@ -665,6 +725,30 @@ function cleanNum_(v, spec, digits) {
   return Math.round(n * f) / f;
 }
 
+function goalNum_(v, label, positive) {
+  const n = Number(v);
+  if (v === '' || v === null || v === undefined || !Number.isFinite(n) || n < 0 || (positive && n <= 0) || n > GOAL_MAX_NUM) {
+    throw fail_('invalid', label + ' ' + (positive ? '0보다 큰 ' : '0 이상인 ') + '숫자로 적어주세요.');
+  }
+  return Math.round(n * 100) / 100;
+}
+
+// 개인 목표: 내 것과 친구 공개 목표는 전부, 나만 보기 목표는 진행률(%)만 내려보냄
+function goalsOut_(me, ids) {
+  return table_('goals').rows
+    .filter((r) => ids[r.memberId] && Number(r.target) > 0)
+    .map((r) => {
+      const target = Number(r.target), current = Number(r.current) || 0;
+      const o = { id: r.id, memberId: r.memberId, pct: Math.min(100, Math.floor((current / target) * 100)), done: current >= target, at: Number(r.createdAt) || 0 };
+      const mine = r.memberId === me.id;
+      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; }
+      if (mine) o.public = r.public === 'Y';
+      else if (r.public !== 'Y') o.private = true;
+      return o;
+    })
+    .sort((a, b) => a.at - b.at);
+}
+
 function cleanName_(name) {
   const n = String(name || '').trim().slice(0, 20);
   if (!n) throw fail_('invalid', '이름을 입력해주세요.');
@@ -712,7 +796,7 @@ function sheet_(name) {
   const ss = SpreadsheetApp.getActive();
   let sh = ss.getSheetByName(name);
   if (!sh) {
-    if (name !== 'inbody' && name !== 'reactions') throw fail_('not_setup', '시트가 없어요. Apps Script에서 setup을 먼저 실행해주세요.');
+    if (name !== 'inbody' && name !== 'reactions' && name !== 'goals') throw fail_('not_setup', '시트가 없어요. Apps Script에서 setup을 먼저 실행해주세요.');
     // 기능 추가로 새로 생긴 시트는 처음 쓸 때 만듦
     sh = ss.insertSheet(name);
     sh.getRange(1, 1, 1, SHEETS[name].length).setValues([SHEETS[name]]).setFontWeight('bold');
@@ -995,6 +1079,12 @@ function backup() {
     writeTab_(ss, '운동 기록', tabs.entries);
     writeTab_(ss, '인바디', tabs.inbody);
     writeTab_(ss, '몸 정보', tabs.body);
+    writeTab_(ss, '목표', [['목표', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
+      table_('goals').rows.filter((g) => g.memberId === m.id).map((g) => {
+        const t = Number(g.target) || 0, c = Number(g.current) || 0;
+        const day = g.doneAt ? Utilities.formatDate(new Date(Number(g.doneAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
+        return [g.title, t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
+      })));
     dropDefaultTab_(ss);
 
     const days = {};
