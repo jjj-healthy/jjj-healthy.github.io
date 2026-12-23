@@ -3,5 +3,7 @@
 window.HEALTHY_CONFIG = {
   // 휴대폰 알림(OneSignal) 앱 ID. 비어 있으면 휴대폰 알림 기능이 꺼져 있어요. 공개돼도 괜찮은 값이에요.
   oneSignalAppId: "",
+  // 벌금 화면 표시. false면 벌금 관련 화면을 모두 숨겨요 (설정과 기록은 그대로 남아요). 다시 보이려면 true.
+  showFines: false,
   apiUrl: "https://script.google.com/macros/s/AKfycbwRFq5iAugbqdUBJJW8geLGBagHXALdw8zmdjSL1ClD6Rg_ImJA_tNaXL3-YUHtB10XVg/exec",
 };

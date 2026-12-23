@@ -13,6 +13,8 @@
   const KINDS = ["러닝", "걷기", "헬스", "수영", "자전거", "등산", "요가·필라테스", "구기 종목"];
   const KEY_STORE = "healthy.key";
   const API = (window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.apiUrl) || "";
+  // 벌금 화면 표시 여부 (config.js의 showFines). 꺼도 벌금 설정·기록은 그대로 남아 있어요.
+  const SHOW_FINES = !!(window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.showFines);
 
   const S = {
     me: null, members: [], entries: [], settings: null, loaded: false,
@@ -245,9 +247,9 @@
     const startD = mondayOf(parseYmd(c.start)); // 실제로 벌금 계산이 시작되는 월요일
     $("#rules").innerHTML =
       `<span class="rule">주 ${c.goal}일 이상</span>` +
-      `<span class="rule">미달 시 ${esc(won(c.fine))}</span>` +
+      (SHOW_FINES ? `<span class="rule">미달 시 ${esc(won(c.fine))}</span>` +
       `<span class="rule">벌금은 ${startD.getMonth() + 1}월 ${startD.getDate()}일(월) 주부터</span>` +
-      `<span class="rule pot">모인 벌금 <span class="num">${esc(won(pot))}</span></span>` +
+      `<span class="rule pot">모인 벌금 <span class="num">${esc(won(pot))}</span></span>` : "") +
       (isAdmin ? `<button class="linkbtn" type="button" id="editRules">규칙 수정</button>` : "");
     $("#ruleList").innerHTML = c.rules.map((r) => `<li>${esc(r)}</li>`).join("");
     $("#ruleList").hidden = !c.rules.length;
@@ -276,7 +278,7 @@
     $("#next").disabled = isCurrent;
     // 벌금 계산 시작 주보다 이전 주(예: 베타 테스트 기간)는 기록만 보여주고 벌금은 없음
     const fineStart = mondayOf(parseYmd(c.start));
-    const beforeFines = isWeek && mon < fineStart;
+    const beforeFines = SHOW_FINES && isWeek && mon < fineStart;
     $("#noFineNote").hidden = !beforeFines;
     if (beforeFines) $("#noFineNote").textContent = `벌금 계산 시작(${fineStart.getMonth() + 1}월 ${fineStart.getDate()}일 주) 전이라 이 주는 벌금이 없어요. 운동 기록은 그대로 남아 있어요.`;
     $("#boardSub").textContent = isWeek ? "요일별 운동한 날" : "날짜별 운동한 멤버";
@@ -299,6 +301,9 @@
         const done = r.days.size;
         let chip;
         if (done >= c.goal) chip = `<span class="chip good">달성</span>`;
+        else if (!SHOW_FINES) chip = r.m.joinedAt && mon < mondayOf(new Date(r.m.joinedAt)) ? `<span class="chip off">참가 전</span>`
+          : !isCurrent ? `<span class="chip off">미달</span>`
+          : c.goal - done > daysLeft ? `<span class="chip bad">미달 확정</span>` : `<span class="chip wait">${c.goal - done}일 더</span>`;
         else if (beforeFines || (r.m.joinedAt && mon < mondayOf(new Date(r.m.joinedAt)))) chip = `<span class="chip off">벌금 없음</span>`;
         else if (!isCurrent) chip = fineFor(mon) > 0 ? `<span class="chip bad">벌금 ${esc(won(fineFor(mon)))}</span>` : `<span class="chip off">벌금 없음</span>`;
         else if (c.goal - done > daysLeft) chip = `<span class="chip bad">미달 확정</span>`;
@@ -472,7 +477,7 @@
         <div class="mstats">${stats}</div>
       </div>`;
     }).join("");
-    return `<div class="cal">${cal}</div><div class="mstrip">${list}</div>${fineBox(ms, m1, mEnd)}`;
+    return `<div class="cal">${cal}</div><div class="mstrip">${list}</div>${SHOW_FINES ? fineBox(ms, m1, mEnd) : ""}`;
   }
 
   let toastTimer;
@@ -732,6 +737,7 @@
   $("#r-start").addEventListener("input", showStartNote);
   function openRules() {
     const c = cfg();
+    document.querySelectorAll("#rulesSheet .fineonly").forEach((el) => (el.hidden = !SHOW_FINES));
     $("#r-title").value = c.title; $("#r-goal").value = c.goal; $("#r-fine").value = c.fine;
     $("#r-start").value = c.start; $("#rulesErr").hidden = true;
     showStartNote();
@@ -1413,7 +1419,7 @@
         <div class="tiles">${tiles.map(([l, v, u]) => `<div class="tile"><span>${l}</span><b>${esc(String(v))}${u ? `<small>${u}</small>` : ""}</b></div>`).join("")}</div>
         ${kcal ? `<p class="kcalnote">${KNOTE}</p>` : ""}
       </section>
-      ${myFinesHtml()}
+      ${SHOW_FINES ? myFinesHtml() : ""}
       <section>
         <h3>업적</h3>
         ${achievementsHtml(S.me.id, true)}
@@ -1792,6 +1798,7 @@
   $("#openGuide").addEventListener("click", () => {
     const c = cfg();
     document.querySelectorAll('#guideSheet [data-g="goal"]').forEach((el) => (el.textContent = c.goal));
+    document.querySelectorAll("#guideSheet .fineonly").forEach((el) => (el.hidden = !SHOW_FINES));
     document.querySelectorAll('#guideSheet [data-g="fine"]').forEach((el) => (el.textContent = won(c.fine)));
     document.querySelectorAll('#guideSheet [data-g="home"]').forEach((el) => (el.textContent = (location.host + location.pathname).replace(/\/$/, "")));
     document.querySelectorAll("#guideSheet .adminonly").forEach((el) => (el.hidden = !(S.me && S.me.role === "admin")));
