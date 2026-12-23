@@ -199,6 +199,22 @@
     const real = new Set(list.filter((e) => !e.pass).map((e) => e.date));
     return new Set(list.filter((e) => e.pass && !real.has(e.date)).map((e) => e.date));
   };
+  // 주간 목표 게이지: 목표 일수만큼 칸을 나누고, 운동한 날은 꽉 채운 칸, 기록권으로 채운 날은 빗금 칸.
+  // 목표보다 더 한 날은 끝에 +n으로 보여줌
+  function goalGauge(list, monday, goal, big) {
+    const days = daysIn(list, monday);
+    const po = passOnlyDays(list);
+    const passN = [...days].filter((d) => po.has(d)).length;
+    const realN = days.size - passN;
+    const done = days.size;
+    const segs = [];
+    for (let i = 0; i < goal; i++) segs.push(`<i class="${i < realN ? "on" : i < done ? "pass" : ""}" style="--i:${i}"></i>`);
+    const pct = Math.min(100, Math.round((done / goal) * 100));
+    const extra = done > goal ? `<span class="gextra">+${done - goal}</span>` : "";
+    return `<div class="gauge${big ? " big" : ""}${done >= goal ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="${goal}" aria-valuenow="${Math.min(done, goal)}" aria-label="이번 주 목표 ${done}/${goal}일${passN ? `, 기록권 ${passN}일 포함` : ""}">
+      <div class="gbar" style="--n:${goal}">${segs.join("")}</div>${big ? `<span class="gpct num">${pct}%</span>` : ""}${extra}
+    </div>`;
+  }
   const kcalIn = (list, a, b) => list.reduce((t, e) => t + (e.date >= a && e.date <= b ? Number(e.kcal) || 0 : 0), 0);
   // 나만의 한 마디: 비어 있으면 흐린 기본 문구, 내 것은 연필 버튼으로 바로 고침
   const PENCIL = `<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M11.3 2.3a1.6 1.6 0 0 1 2.3 2.3L5.4 12.8 2.5 13.5l.7-2.9z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
@@ -321,6 +337,7 @@
           <div class="mtop">${avatar(r.m)}${medalsHtml(r.m.id)}${anyRec ? `<span class="rank">${i + 1}위</span>` : ""}</div>
           <div class="name">${nameBtn(r.m)}${isMe ? `<span class="me">나</span>` : ""}${mottoHtml(r.m, "inline")}</div>
           <div class="mscore"><span class="count">${done}<small>/${c.goal}일</small></span>${chip}</div>
+          ${goalGauge(r.m.list, mon, c.goal)}
           <div class="dots">${dots}</div>
           ${r.kcal ? `<span class="kcalsum">약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
           ${r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}
@@ -1354,6 +1371,31 @@
       </section>`;
   }
 
+  // 내 페이지 맨 위: 이번 주 목표 게이지 + 한 줄 안내 + 지난 4주 결과
+  function myGoalHtml(list, goal) {
+    const thisMon = mondayOf(new Date());
+    const done = daysIn(list, thisMon).size;
+    const today = ymd(new Date());
+    const didToday = list.some((e) => e.date === today);
+    const left = 7 - ((new Date().getDay() + 6) % 7); // 오늘 포함
+    const need = goal - done;
+    const msg = need <= 0 ? (done > goal ? `이번 주 목표 달성! 목표보다 ${done - goal}일 더 운동했어요.` : "이번 주 목표 달성! 수고했어요.")
+      : need > left ? "이번 주는 목표를 채우기 어려워요. 다음 주에 다시 도전해요!"
+      : !didToday ? (need === left ? `남은 ${left}일을 매일 해야 달성할 수 있어요. 오늘부터 시작!` : `오늘 운동하면 ${done + 1}/${goal}일이에요.`)
+      : need === left - 1 ? `남은 ${left - 1}일을 매일 해야 달성할 수 있어요.` : `${need}일 더 하면 달성! 이번 주 ${left - 1}일 남았어요.`;
+    const past = [4, 3, 2, 1].map((i) => {
+      const mon = addDays(thisMon, -7 * i);
+      const d = daysIn(list, mon).size;
+      return `<div class="gpast${d >= goal ? " ok" : ""}"><span class="num">${mon.getMonth() + 1}.${mon.getDate()}</span>${goalGauge(list, mon, goal)}<b class="num">${d}/${goal}</b></div>`;
+    }).join("");
+    return `<section class="goalbox${need <= 0 ? " full" : ""}">
+        <h3>이번 주 목표 <span class="gcount num">${done}<small>/${goal}일</small></span></h3>
+        ${goalGauge(list, thisMon, goal, true)}
+        <p class="gmsg">${esc(msg)}</p>
+        <div class="gpasts"><small>지난 4주</small>${past}</div>
+      </section>`;
+  }
+
   function renderMePage() {
     if (!S.me) return;
     const c = cfg();
@@ -1414,6 +1456,7 @@
         <div class="who"><b>${esc(meM.name || "나")}</b>${mottoHtml(meM)}${facts ? `<div class="facts">${facts}</div>` : `<span class="veil-note">‘내 몸 기록 수정’에서 키·몸무게 등을 넣을 수 있어요.</span>`}</div>
         <div class="row-btns"><button type="button" class="btn" id="meEditProfile">프로필 수정</button><button type="button" class="btn" id="meEditBody">내 몸 기록 수정</button><button type="button" class="btn" id="meTheme">테마</button></div>
       </div>
+      ${myGoalHtml(list, c.goal)}
       <section>
         <h3>내 운동 요약</h3>
         <div class="tiles">${tiles.map(([l, v, u]) => `<div class="tile"><span>${l}</span><b>${esc(String(v))}${u ? `<small>${u}</small>` : ""}</b></div>`).join("")}</div>
