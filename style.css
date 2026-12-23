@@ -72,7 +72,7 @@ h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(34px, 
 .rulelist li::marker { color: var(--muted); font-family: var(--font-num); }
 
 /* View tabs */
-.viewtabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: -16px; }
+.viewtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: -16px; }
 .viewtabs button { border: 0; background: none; border-radius: 9px; padding: 8px 0; font-weight: 700; color: var(--muted); }
 .viewtabs button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
 
@@ -602,3 +602,14 @@ button.passchip { cursor: pointer; }
 .amtrow { display: flex; align-items: center; gap: 8px; }
 .amtrow input { flex: 1; min-width: 0; }
 .amtrow b { font-size: 16px; }
+
+/* 2주 보기: 멤버 카드 안의 주차 블록 */
+.wk { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line); }
+.wk.later { opacity: .6; }
+.wkhead { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.wklabel { font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.wklabel small { font-weight: 400; color: var(--muted); margin-left: 2px; }
+.wk.now .wklabel { color: var(--accent); }
+.wkscore { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.wkscore .count { font-family: var(--font-num); font-weight: 600; font-size: 18px; line-height: 1; }
+.wkscore .count small { font-size: 12px; color: var(--muted); font-weight: 500; }

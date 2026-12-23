@@ -18,7 +18,7 @@
 
   const S = {
     me: null, members: [], entries: [], settings: null, loaded: false,
-    view: (() => { try { const v = localStorage.getItem("healthy.view"); return v === "month" || v === "me" ? v : "week"; } catch (_) { return "week"; } })(),
+    view: (() => { try { const v = localStorage.getItem("healthy.view"); return v === "me" ? v : "week"; } catch (_) { return "week"; } })(),
     weekOffset: 0, monthOffset: 0, mineOnly: false,
     editingId: null, photoFile: null, photoRemoved: false, intensity: "normal",
     bodies: {}, inbody: [], reactions: [], goals: [],
@@ -188,10 +188,15 @@
     }
     return out;
   }
-  const missedWeeks = (m) => fineWeeks(m).length;
   const fineSum = (weeks) => weeks.reduce((s, w) => s + w.fine, 0);
   const weekRangeText = (w) => `${w.mon.getMonth() + 1}.${w.mon.getDate()}–${w.sun.getMonth() + 1}.${w.sun.getDate()}`;
-  const selMonday = () => addDays(mondayOf(new Date()), S.weekOffset * 7);
+  // 2주 묶음: 벌금 시작일(없으면 2026-11-09)이 속한 주 월요일부터 2주씩 고정으로 끊음.
+  // S.weekOffset은 '이번 2주'에서 몇 묶음 떨어졌는지 (0 = 이번, -1 = 지난 2주)
+  const PERIOD_ANCHOR_DEFAULT = "2026-11-09";
+  const periodAnchor = () => { const st = cfg().start; return mondayOf(parseYmd(validDate(st) ? st : PERIOD_ANCHOR_DEFAULT)); };
+  const periodIndex = (d) => Math.floor(Math.round((mondayOf(d) - periodAnchor()) / 864e5) / 14);
+  const periodOffsetOf = (d) => periodIndex(d) - periodIndex(new Date());
+  const selMonday = () => addDays(periodAnchor(), (periodIndex(new Date()) + S.weekOffset) * 14);
   const selMonth = () => { const t = new Date(); return new Date(t.getFullYear(), t.getMonth() + S.monthOffset, 1); };
   const hueOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
   // 기록권 아이콘과 "기록권만 있는 날" 판별
@@ -300,19 +305,18 @@
     // 기간: 주간 또는 월별
     const isWeek = S.view === "week";
     $("#viewWeek").setAttribute("aria-pressed", String(isWeek));
-    $("#viewMonth").setAttribute("aria-pressed", String(S.view === "month"));
     $("#viewMe").setAttribute("aria-pressed", String(S.view === "me"));
     const meView = S.view === "me";
     ["#periodNav", "#secMembers", "#secFeed"].forEach((sel) => ($(sel).hidden = meView));
     $("#mePage").hidden = !meView;
     if (meView) renderMePage();
     const mon = selMonday();
-    const sun = addDays(mon, 6);
+    const sun = addDays(mon, 13); // 2주 묶음의 마지막 일요일
     const m1 = selMonth();
     const mEnd = new Date(m1.getFullYear(), m1.getMonth() + 1, 0);
     const isCurrent = isWeek ? S.weekOffset === 0 : S.monthOffset === 0;
     if (isWeek) {
-      $("#weekTitle").textContent = isCurrent ? "이번 주" : S.weekOffset === -1 ? "지난 주" : `${-S.weekOffset}주 전`;
+      $("#weekTitle").textContent = isCurrent ? "이번 2주" : S.weekOffset === -1 ? "지난 2주" : `${-S.weekOffset * 2}주 전`;
       $("#weekRange").textContent = `${mon.getMonth() + 1}.${mon.getDate()} – ${sun.getMonth() + 1}.${sun.getDate()}`;
     } else {
       $("#weekTitle").textContent = isCurrent ? "이번 달" : S.monthOffset === -1 ? "지난 달" : `${-S.monthOffset}개월 전`;
@@ -324,7 +328,7 @@
     const beforeFines = SHOW_FINES && isWeek && mon < fineStart;
     $("#noFineNote").hidden = !beforeFines;
     if (beforeFines) $("#noFineNote").textContent = `벌금 계산 시작(${fineStart.getMonth() + 1}월 ${fineStart.getDate()}일 주) 전이라 이 주는 벌금이 없어요. 운동 기록은 그대로 남아 있어요.`;
-    $("#boardSub").textContent = isWeek ? "요일별 운동한 날" : "날짜별 운동한 멤버";
+    $("#boardSub").textContent = isWeek ? "주마다 목표 · 요일별 운동한 날" : "날짜별 운동한 멤버";
     const rangeA = isWeek ? ymd(mon) : ymd(m1);
     const rangeB = isWeek ? ymd(sun) : ymd(mEnd);
 
@@ -337,39 +341,51 @@
     } else if (!isWeek) {
       board.innerHTML = monthBoard(ms, m1, mEnd, today);
     } else {
-      const rows = ms.map((m) => ({ m, days: daysIn(m.list, mon), mins: minutesIn(m.list, mon), kcal: kcalIn(m.list, ymd(mon), ymd(sun)), missed: missedWeeks(m) }))
-        .sort((a, b) => b.days.size - a.days.size || b.mins - a.mins || String(a.m.name).localeCompare(String(b.m.name), "ko"));
-      const anyRec = rows.some((r) => r.days.size > 0);
-      board.innerHTML = rows.map((r, i) => {
-        const done = r.days.size;
-        let chip;
-        if (done >= c.goal) chip = `<span class="chip good">달성</span>`;
-        else if (!SHOW_FINES) chip = r.m.joinedAt && mon < mondayOf(new Date(r.m.joinedAt)) ? `<span class="chip off">참가 전</span>`
-          : !isCurrent ? `<span class="chip off">미달</span>`
+      const mon2 = addDays(mon, 7);
+      const thisMon = mondayOf(new Date());
+      const rows = ms.map((m) => {
+        const d1 = daysIn(m.list, mon), d2 = daysIn(m.list, mon2);
+        return { m, d1, d2, total: d1.size + d2.size, mins: minutesIn(m.list, mon) + minutesIn(m.list, mon2), kcal: kcalIn(m.list, ymd(mon), ymd(sun)) };
+      }).sort((a, b) => b.total - a.total || b.mins - a.mins || String(a.m.name).localeCompare(String(b.m.name), "ko"));
+      const anyRec = rows.some((r) => r.total > 0);
+      // 한 주의 칩: 지난 주 / 이번 주 / 아직 안 온 주
+      const weekChip = (m, wMon, done) => {
+        const cur = +wMon === +thisMon, future = wMon > thisMon;
+        if (done >= c.goal) return `<span class="chip good">달성</span>`;
+        if (future) return `<span class="chip off">시작 전</span>`;
+        const beforeJoin = !done && m.joinedAt && wMon < mondayOf(new Date(m.joinedAt));
+        if (!SHOW_FINES) return beforeJoin ? `<span class="chip off">참가 전</span>`
+          : !cur ? `<span class="chip off">미달</span>`
           : c.goal - done > daysLeft ? `<span class="chip bad">미달 확정</span>` : `<span class="chip wait">${c.goal - done}일 더</span>`;
-        else if (beforeFines || (r.m.joinedAt && mon < mondayOf(new Date(r.m.joinedAt)))) chip = `<span class="chip off">벌금 없음</span>`;
-        else if (!isCurrent) chip = fineFor(mon) > 0 ? `<span class="chip bad">벌금 ${esc(won(fineFor(mon)))}</span>` : `<span class="chip off">벌금 없음</span>`;
-        else if (c.goal - done > daysLeft) chip = `<span class="chip bad">미달 확정</span>`;
-        else chip = `<span class="chip wait">${c.goal - done}일 더</span>`;
+        if ((wMon < fineStart) || beforeJoin) return `<span class="chip off">벌금 없음</span>`;
+        if (!cur) return fineFor(wMon) > 0 ? `<span class="chip bad">벌금 ${esc(won(fineFor(wMon)))}</span>` : `<span class="chip off">벌금 없음</span>`;
+        if (c.goal - done > daysLeft) return `<span class="chip bad">미달 확정</span>`;
+        return `<span class="chip wait">${c.goal - done}일 더</span>`;
+      };
+      board.innerHTML = rows.map((r, i) => {
         const passDays = passOnlyDays(r.m.list);
-        const dots = WD.map((w, k) => {
-          const d = ymd(addDays(mon, k));
-          const pass = passDays.has(d);
-          return `<span class="dot${r.days.has(d) ? (pass ? " pass" : " on") : ""}${d === today ? " today" : ""}" title="${d}${pass ? " 기록권" : ""}">${w}</span>`;
-        }).join("");
+        const weekBlock = (wMon, days, n) => {
+          const dots = WD.map((w, k) => {
+            const d = ymd(addDays(wMon, k));
+            const pass = passDays.has(d);
+            return `<span class="dot${days.has(d) ? (pass ? " pass" : " on") : ""}${d === today ? " today" : ""}" title="${d}${pass ? " 기록권" : ""}">${w}</span>`;
+          }).join("");
+          const wSun = addDays(wMon, 6);
+          return `<div class="wk${+wMon === +thisMon ? " now" : ""}${wMon > thisMon ? " later" : ""}">
+            <div class="wkhead"><span class="wklabel">${n}주차 <small class="num">${wMon.getMonth() + 1}.${wMon.getDate()}–${wSun.getMonth() === wMon.getMonth() ? "" : `${wSun.getMonth() + 1}.`}${wSun.getDate()}</small></span>${weekChip(r.m, wMon, days.size)}</div>
+            <div class="wkscore"><span class="count">${days.size}<small>/${c.goal}일</small></span>${goalGauge(r.m.list, wMon, c.goal)}</div>
+            <div class="dots">${dots}</div>
+          </div>`;
+        };
         const isMe = S.me && r.m.id === S.me.id;
-        // 누적 벌금은 월별 보기(전체)와 내 페이지(나)에서 따로 보여줌
-        const owed = "";
         return `<div class="mcard${isMe ? " mine" : ""}">
           <div class="mtop">${avatar(r.m)}${medalsHtml(r.m.id)}${anyRec ? `<span class="rank">${i + 1}위</span>` : ""}</div>
           <div class="name">${nameBtn(r.m)}${isMe ? `<span class="me">나</span>` : ""}${mottoHtml(r.m, "inline")}</div>
-          <div class="mscore"><span class="count">${done}<small>/${c.goal}일</small></span>${chip}</div>
-          ${goalGauge(r.m.list, mon, c.goal)}
-          <div class="dots">${dots}</div>
+          ${weekBlock(mon, r.d1, 1)}
+          ${weekBlock(mon2, r.d2, 2)}
           ${isCurrent ? cardGoalsHtml(r.m.id) : ""}
-          ${r.kcal ? `<span class="kcalsum">약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
+          ${r.kcal ? `<span class="kcalsum">2주 약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
           ${r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}
-          ${owed}
         </div>`;
       }).join("");
       board.innerHTML = `<div class="mstrip">${board.innerHTML}</div>`;
@@ -386,7 +402,7 @@
     $("#feedKcalNote").hidden = !entries.some((e) => e.kcal > 0);
     const feed = $("#feed");
     if (!entries.length) {
-      feed.innerHTML = `<div class="card veiled"><div class="empty"><strong>${isWeek ? (isCurrent ? "이번 주" : "이 주") : (isCurrent ? "이번 달" : "이 달")} 기록이 아직 없어요</strong>운동하고 ‘+ 기록하기’로 날짜, 종목, 시간, 사진을 남기면 여기에 쌓여요.</div></div>`;
+      feed.innerHTML = `<div class="card veiled"><div class="empty"><strong>${isWeek ? (isCurrent ? "이번 2주" : "이 2주") : (isCurrent ? "이번 달" : "이 달")} 기록이 아직 없어요</strong>운동하고 ‘+ 기록하기’로 날짜, 종목, 시간, 사진을 남기면 여기에 쌓여요.</div></div>`;
     } else {
       let lastDate = "";
       feed.innerHTML = entries.map((e) => {
@@ -677,7 +693,7 @@
       closeSheets();
       toast(S.editingId ? "수정했어요" : "기록했어요");
       const saved = parseYmd(date), now = new Date();
-      S.weekOffset = Math.round((mondayOf(saved) - mondayOf(now)) / (7 * 864e5));
+      S.weekOffset = periodOffsetOf(saved);
       S.monthOffset = (saved.getFullYear() - now.getFullYear()) * 12 + saved.getMonth() - now.getMonth();
       render();
     } catch (e) {
@@ -1670,7 +1686,7 @@
     try {
       apply(await api("usePass", { date, memo: $("#p-memo").value.trim() }));
       closeSheets(); toast("기록권으로 하루를 채웠어요");
-      S.weekOffset = Math.round((mondayOf(parseYmd(date)) - mondayOf(new Date())) / (7 * 864e5)); render();
+      S.weekOffset = periodOffsetOf(parseYmd(date)); render();
     } catch (e) { err.textContent = errText(e); err.hidden = false; }
     finally { btn.disabled = false; }
   });
@@ -1808,7 +1824,7 @@
     closeSheets();
     S.view = "week"; S.mineOnly = false;
     $("#tabAll").setAttribute("aria-pressed", "true"); $("#tabMine").setAttribute("aria-pressed", "false");
-    S.weekOffset = Math.round((mondayOf(parseYmd(e.date)) - mondayOf(new Date())) / (7 * 864e5));
+    S.weekOffset = periodOffsetOf(parseYmd(e.date));
     render();
     const card = document.getElementById("entry-" + id);
     if (card) { card.scrollIntoView({ behavior: "smooth", block: "center" }); card.classList.remove("flash"); void card.offsetWidth; card.classList.add("flash"); }
@@ -1998,7 +2014,6 @@
     render();
   }
   $("#viewWeek").addEventListener("click", () => setView("week"));
-  $("#viewMonth").addEventListener("click", () => setView("month"));
   $("#viewMe").addEventListener("click", () => setView("me"));
   $("#tabAll").addEventListener("click", () => { S.mineOnly = false; $("#tabAll").setAttribute("aria-pressed", "true"); $("#tabMine").setAttribute("aria-pressed", "false"); render(); });
   $("#tabMine").addEventListener("click", () => { S.mineOnly = true; $("#tabMine").setAttribute("aria-pressed", "true"); $("#tabAll").setAttribute("aria-pressed", "false"); render(); });
