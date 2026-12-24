@@ -43,7 +43,15 @@
   --good: #557A03; --good-soft: #E9F3C6;
 }
 :root[data-skin="lavender"] { --bg: #F1EFFA; --surface: #FFFFFF; --ink: #1E1A33; --muted: #625C7F; --line: #DCD7EF; --accent: #6342D4; --accent-ink: #FFFFFF; --accent-soft: #E5DFFB; }
-:root[data-skin="lemon"] { --bg: #FAF7E6; --surface: #FFFFFF; --ink: #23200F; --muted: #69634A; --line: #EAE2BE; --accent: #8A5B00; --accent-ink: #FFFFFF; --accent-soft: #F6EBC4; }
+:root[data-skin="lemon"] {
+  /* 선플라워 팔레트: #6b2a24 마룬 · #8a8744 올리브 · #daa437 머스타드 · #cd6e52 테라코타 · #fccd65 버터 */
+  --bg: #FBF3E1; --surface: #FFFFFF; --ink: #3A1714; --muted: #6E5A4E; --line: #EDCF8F;
+  --accent: #6B2A24; --accent-ink: #FFFFFF; --accent-soft: #F9E7DD;
+  --gauge: #CD6E52; --tube: #FDEFC9; --calhas: #F7DC9A;
+  /* 달성 색은 올리브, 글자로 쓸 때 읽히게 조금 진하게 */
+  --good: #6B6A2E; --good-soft: #EEEDD3;
+}
+:root[data-skin="lemon"] .vg.full { --c: #8A8744; }
 :root[data-skin="night"] {
   --bg: #0F141B; --surface: #18212B; --ink: #E7EDF3; --muted: #93A1AF; --line: #2A3644;
   --accent: #8AA2FF; --accent-ink: #0F141B; --accent-soft: #1E2A4F;
