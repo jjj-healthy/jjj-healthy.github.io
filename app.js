@@ -391,11 +391,9 @@
         </div>`;
       }).join("");
       const pagerDots = order.length > 1 ? `<div class="mdots" role="tablist" aria-label="멤버 카드">${order.map((r, i) => `<button type="button" role="tab" data-card="${i}" aria-label="${esc(r.m.name || "친구")}" aria-selected="${i === (S.cardIdx || 0)}"></button>`).join("")}</div>` : "";
-      board.innerHTML = `${cal}<div class="mpager" id="mpager">${cards}</div>${pagerDots}`;
-      const pg = $("#mpager");
+      board.innerHTML = `${cal}<div class="mpager" id="mpager"><div class="mtrack" id="mtrack">${cards}</div></div>${pagerDots}`;
       S.cardIdx = Math.min(S.cardIdx || 0, order.length - 1);
-      if (S.cardIdx > 0) pg.scrollLeft = S.cardIdx * pg.clientWidth;
-      fitPager(pg);
+      goCard(S.cardIdx, false);
     }
     $("#boardKcalNote").hidden = !ms.some((m) => kcalIn(m.list, rangeA, rangeB) > 0);
 
@@ -1741,33 +1739,62 @@
     finally { btn.disabled = false; }
   });
   document.addEventListener("click", (ev) => { if (ev.target.closest("[data-usepass]")) openPass(); });
-  // 넘긴 카드 높이에 맞춰 칸 높이를 줄이거나 늘림 (목표가 적은 카드 밑이 비지 않게)
-  function fitPager(pg) {
-    const card = pg.children[S.cardIdx || 0];
-    if (card) pg.style.height = card.offsetHeight + "px";
+  // 멤버 카드 넘기기: 브라우저 스크롤 대신 손가락 움직임을 직접 받아서, 한 번 밀면 정확히 한 장씩 넘김
+  // (아이폰 사파리는 길게 밀 때 관성 스크롤이 카드 경계에 맞춰 멈추지 않아서 중간에 걸렸음)
+  function goCard(i, animate = true) {
+    const tr = $("#mtrack"); if (!tr) return;
+    const n = tr.children.length;
+    S.cardIdx = Math.max(0, Math.min(n - 1, i));
+    tr.style.transition = animate ? "" : "none";
+    tr.style.transform = `translateX(${-S.cardIdx * 100}%)`;
+    document.querySelectorAll(".mdots button").forEach((b, k) => b.setAttribute("aria-selected", String(k === S.cardIdx)));
+    // 지금 카드 높이에 맞춰 칸 높이를 바꿈 (목표가 적은 카드 밑이 비지 않게)
+    const pg = $("#mpager"), card = tr.children[S.cardIdx];
+    if (pg && card) pg.style.height = card.offsetHeight + "px";
   }
-  // 멤버 카드 넘기기: 넘기는 동안에는 점 표시만 바꾸고, 손을 떼고 멈춘 뒤에 높이를 맞춤.
-  // (넘기는 중에 높이를 바꾸면 아이폰 사파리가 카드 맞춤을 멈춰서 두 카드 사이에 걸림)
-  // 멈춘 자리가 카드 경계가 아니면 가장 가까운 카드로 다시 맞춤
-  let pagerTimer;
-  document.addEventListener("scroll", (ev) => {
-    const pg = ev.target;
-    if (!(pg instanceof HTMLElement) || pg.id !== "mpager" || !pg.clientWidth) return;
-    const i = Math.max(0, Math.min(pg.children.length - 1, Math.round(pg.scrollLeft / pg.clientWidth)));
-    if (i !== S.cardIdx) {
-      S.cardIdx = i;
-      document.querySelectorAll(".mdots button").forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+  const SWIPE = { id: null, x: 0, y: 0, dx: 0, t: 0, moved: false };
+  document.addEventListener("pointerdown", (ev) => {
+    const pg = ev.target.closest && ev.target.closest("#mpager");
+    if (!pg || (ev.pointerType === "mouse" && ev.button !== 0)) return;
+    Object.assign(SWIPE, { id: ev.pointerId, x: ev.clientX, y: ev.clientY, dx: 0, t: performance.now(), moved: false });
+  });
+  document.addEventListener("pointermove", (ev) => {
+    if (ev.pointerId !== SWIPE.id) return;
+    const tr = $("#mtrack"); if (!tr) return;
+    const dx = ev.clientX - SWIPE.x, dy = ev.clientY - SWIPE.y;
+    if (!SWIPE.moved) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      if (Math.abs(dy) > Math.abs(dx)) { SWIPE.id = null; return; } // 세로로 움직이면 페이지 스크롤에 맡김
+      SWIPE.moved = true;
     }
-    clearTimeout(pagerTimer);
-    pagerTimer = setTimeout(() => {
-      const want = S.cardIdx * pg.clientWidth;
-      if (Math.abs(pg.scrollLeft - want) > 2) pg.scrollTo({ left: want, behavior: "smooth" });
-      else fitPager(pg);
-    }, 160);
+    const n = tr.children.length;
+    // 첫 장에서 오른쪽, 마지막 장에서 왼쪽으로 밀면 살짝만 따라옴
+    const edge = (S.cardIdx === 0 && dx > 0) || (S.cardIdx === n - 1 && dx < 0);
+    SWIPE.dx = edge ? dx / 3 : dx;
+    tr.style.transition = "none";
+    tr.style.transform = `translateX(calc(${-S.cardIdx * 100}% + ${SWIPE.dx}px))`;
+  });
+  function endSwipe(ev) {
+    if (ev.pointerId !== SWIPE.id) return;
+    SWIPE.id = null;
+    if (!SWIPE.moved) return;
+    const tr = $("#mtrack"); if (!tr) return;
+    const w = tr.clientWidth || 1, dt = Math.max(1, performance.now() - SWIPE.t);
+    const fast = Math.abs(SWIPE.dx) / dt > 0.35;
+    const far = Math.abs(SWIPE.dx) > w * 0.2;
+    // 얼마나 길게 밀든 한 장만 넘김
+    goCard(S.cardIdx + (far || fast ? (SWIPE.dx < 0 ? 1 : -1) : 0));
+  }
+  document.addEventListener("pointerup", endSwipe);
+  document.addEventListener("pointercancel", (ev) => { if (ev.pointerId === SWIPE.id && SWIPE.moved) endSwipe(ev); else if (ev.pointerId === SWIPE.id) SWIPE.id = null; });
+  // 밀고 난 뒤에는 카드 안 버튼이 눌리지 않게
+  document.addEventListener("click", (ev) => {
+    if (SWIPE.moved && ev.target.closest && ev.target.closest("#mpager")) { ev.stopPropagation(); ev.preventDefault(); SWIPE.moved = false; }
   }, true);
+  window.addEventListener("resize", () => goCard(S.cardIdx || 0, false));
   $("#board").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-card]"); if (!b) return;
-    const pg = $("#mpager"); if (pg) pg.scrollTo({ left: Number(b.dataset.card) * pg.clientWidth, behavior: "smooth" });
+    goCard(Number(b.dataset.card));
   });
   // 2주 달력의 날짜를 누르면 아래 운동 기록의 그 날짜로 이동
   $("#board").addEventListener("click", (ev) => {
