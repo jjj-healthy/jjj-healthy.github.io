@@ -653,30 +653,38 @@ button.passchip { cursor: pointer; }
 .cface .avatar { width: 16px; height: 16px; font-size: 9px; border-width: 0; }
 .cface.pass { outline: 1.5px dashed var(--accent); outline-offset: 1px; opacity: .75; }
 .cfaces em { font-style: normal; font-size: 10px; color: var(--muted); align-self: center; }
-.ctally { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 2px 10px; border-bottom: 1px dashed var(--line); margin-bottom: 4px; }
-.ctally:last-child { border-bottom: 0; margin-bottom: 0; padding-bottom: 2px; }
-.tlabel { font-size: 12px; font-weight: 700; white-space: nowrap; }
-.tlabel small { font-weight: 400; color: var(--muted); }
-.ctally.now .tlabel { color: var(--accent); }
-.tchips { display: flex; flex-wrap: wrap; gap: 4px; }
-.tchip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px 2px 2px; font-size: 12px; background: var(--line); color: var(--muted); }
-.tchip .avatar { width: 18px; height: 18px; font-size: 10px; }
-.tchip.good { background: var(--good-soft); color: var(--good); }
-.tchip.wait { background: var(--accent-soft); color: var(--accent); }
-.tchip.bad { background: var(--bad-soft); color: var(--bad); }
-/* 멤버 카드: 작은 세로 게이지 */
 .cgoals { display: flex; gap: 8px; justify-content: space-around; padding-top: 8px; border-top: 1px solid var(--line); }
 .cgoal { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; flex: 0 1 52px; }
 .cgoal .gt { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cgempty { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-.cgmore { align-self: center; font-size: 12px; }
-.vg.sm { padding-top: 20px; margin-bottom: 0; }
-.vg.sm .vtube { width: 34px; height: 112px; padding: 3px; border-radius: 17px; border-width: 1.5px; }
-.vg.sm .vfill { left: 3px; right: 3px; bottom: 3px; height: calc((100% - 6px) * var(--p) / 100%); border-radius: 14px; }
-.vg.sm:not([aria-valuenow="0"]) .vfill { min-height: 8px; }
-.vg.sm .vcap { width: 36px; height: 36px; font-size: 18px; border-width: 1.5px; }
-.vg.sm .vcap svg { width: 14px; height: 14px; }
-.vg.sm .captext { font-size: 12px; }
-.vg.sm .captext.long { font-size: 9px; }
-.vg.sm .vpct { font-size: 10px; bottom: 7px; }
-.vg.sm .vpct svg { width: 9px; height: 9px; }
+
+/* 멤버 카드: 한 장씩 넘기기 */
+.mpager { display: flex; align-items: flex-start; transition: height .25s ease; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-top: 1px solid var(--line); }
+.mpager::-webkit-scrollbar { display: none; }
+.mcard.big { flex: 0 0 100%; max-width: none; scroll-snap-align: start; scroll-snap-stop: always; border: 0; border-radius: 0; background: none; padding: 16px; gap: 12px; }
+.mcard.big.mine { border: 0; }
+.mcard.big .mtop { justify-content: flex-start; gap: 12px; }
+.mcard.big .mtop .avatar { width: 48px; height: 48px; font-size: 20px; }
+.mcard.big .mwho { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.mcard.big .name { font-size: 18px; }
+.mcard.big .cgoals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; justify-content: stretch; padding-top: 12px; }
+.mcard.big .cgoal { flex: none; }
+.mcard.big .cgoal .gt { font-size: 13px; font-weight: 600; }
+.mcard.big .cgempty { padding: 24px 0; text-align: center; }
+.mfoot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.mfoot:empty { display: none; }
+.mdots { display: flex; justify-content: center; gap: 6px; padding: 0 0 14px; }
+.mdots button { width: 8px; height: 8px; border-radius: 99px; border: 0; padding: 0; background: var(--line); transition: width .2s, background .2s; }
+.mdots button[aria-selected="true"] { width: 20px; background: var(--accent); }
+.vg.md { padding-top: 24px; margin-bottom: 0; }
+.vg.md .vtube { width: 46px; height: 150px; padding: 4px; border-radius: 23px; }
+.vg.md .vfill { left: 4px; right: 4px; bottom: 4px; height: calc((100% - 8px) * var(--p) / 100%); border-radius: 19px; }
+.vg.md:not([aria-valuenow="0"]) .vfill { min-height: 10px; }
+.vg.md .vcap { width: 46px; height: 46px; font-size: 23px; }
+.vg.md .vcap svg { width: 18px; height: 18px; }
+.vg.md .captext { font-size: 15px; }
+.vg.md .captext.long { font-size: 11px; }
+.vg.md .vpct { font-size: 12px; bottom: 10px; }
+.vg.md .vpct svg { width: 10px; height: 10px; }
+.mcard.big .mwho .motto.inline { flex: none; }
+.mcard.big .mwho .name { flex-wrap: nowrap; }
