@@ -14,7 +14,7 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
-  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji'],
 };
 // 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
 const MAX_GOALS = 10;
@@ -367,6 +367,8 @@ const ACTIONS = {
     const src = req.goal || {};
     const title = String(src.title || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const unit = String(src.unit || '').replace(/\s+/g, ' ').trim().slice(0, 10);
+    // 목표 끝에 붙는 이모지 (한두 글자). 비우면 화면에서 기본 🎯
+    const emoji = String(src.emoji || '').replace(/\s+/g, '').slice(0, 16);
     if (!title) throw fail_('invalid', '목표 이름을 적어주세요.');
     if (!unit) throw fail_('invalid', '단위를 적어주세요. (예: 회, 분, km)');
     const target = goalNum_(src.target, '목표 수치는', true);
@@ -383,6 +385,7 @@ const ACTIONS = {
         current: String(cur), public: src.public ? 'Y' : '',
         createdAt: existing ? existing.createdAt : now, updatedAt: now,
         doneAt: cur >= target ? (existing && existing.doneAt) || now : '',
+        emoji,
       };
       writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
     });
@@ -741,7 +744,7 @@ function goalsOut_(me, ids) {
       const target = Number(r.target), current = Number(r.current) || 0;
       const o = { id: r.id, memberId: r.memberId, pct: Math.min(100, Math.floor((current / target) * 100)), done: current >= target, at: Number(r.createdAt) || 0 };
       const mine = r.memberId === me.id;
-      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; }
+      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; }
       if (mine) o.public = r.public === 'Y';
       else if (r.public !== 'Y') o.private = true;
       return o;
@@ -1079,11 +1082,11 @@ function backup() {
     writeTab_(ss, '운동 기록', tabs.entries);
     writeTab_(ss, '인바디', tabs.inbody);
     writeTab_(ss, '몸 정보', tabs.body);
-    writeTab_(ss, '목표', [['목표', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
+    writeTab_(ss, '목표', [['목표', '이모지', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
       table_('goals').rows.filter((g) => g.memberId === m.id).map((g) => {
         const t = Number(g.target) || 0, c = Number(g.current) || 0;
         const day = g.doneAt ? Utilities.formatDate(new Date(Number(g.doneAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
-        return [g.title, t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
+        return [g.title, g.emoji || '', t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
       })));
     dropDefaultTab_(ss);
 

@@ -318,6 +318,8 @@
       <label class="field"><span>단위</span><input type="text" id="g-unit" maxlength="10" placeholder="예: 회"></label>
     </div>
     <div class="unitchips" id="g-units"><button type="button" data-u="회">회</button><button type="button" data-u="분">분</button><button type="button" data-u="시간">시간</button><button type="button" data-u="km">km</button><button type="button" data-u="일">일</button><button type="button" data-u="kg">kg</button><button type="button" data-u="잔">잔</button></div>
+    <label class="field"><span>게이지 끝에 붙일 이모지 (골라도 되고 직접 넣어도 돼요)</span><input type="text" id="g-emoji" maxlength="16" class="emojiinput" placeholder="🎯"></label>
+    <div class="emojichips" id="g-emojis"><button type="button" data-e="🎯" aria-label="🎯">🎯</button><button type="button" data-e="💪" aria-label="💪">💪</button><button type="button" data-e="🔥" aria-label="🔥">🔥</button><button type="button" data-e="🏃‍♀️" aria-label="🏃‍♀️">🏃‍♀️</button><button type="button" data-e="🚴‍♀️" aria-label="🚴‍♀️">🚴‍♀️</button><button type="button" data-e="🏊‍♀️" aria-label="🏊‍♀️">🏊‍♀️</button><button type="button" data-e="🧘‍♀️" aria-label="🧘‍♀️">🧘‍♀️</button><button type="button" data-e="🏋️‍♀️" aria-label="🏋️‍♀️">🏋️‍♀️</button><button type="button" data-e="👟" aria-label="👟">👟</button><button type="button" data-e="💧" aria-label="💧">💧</button><button type="button" data-e="❤️" aria-label="❤️">❤️</button><button type="button" data-e="⭐" aria-label="⭐">⭐</button><button type="button" data-e="🏆" aria-label="🏆">🏆</button><button type="button" data-e="🍎" aria-label="🍎">🍎</button><button type="button" data-e="🥗" aria-label="🥗">🥗</button><button type="button" data-e="😴" aria-label="😴">😴</button><button type="button" data-e="⚡" aria-label="⚡">⚡</button><button type="button" data-e="🌱" aria-label="🌱">🌱</button></div>
     <label class="field" id="g-currentField" hidden><span>지금까지 한 양 (잘못 넣었으면 여기서 고쳐요)</span><input type="number" id="g-current" min="0" step="any" inputmode="decimal"></label>
     <div class="rulegroup"><b>공개 범위</b></div>
     <div class="seg two" id="g-pub" role="group" aria-label="공개 범위"><button type="button" data-v="Y">친구 공개</button><button type="button" data-v="N" aria-pressed="true">나만 보기</button></div>
@@ -419,7 +421,7 @@
       <ul>
         <li><b>2주</b>: 2주씩 묶어서 보여줘요. 멤버 카드에 <b>1주차·2주차</b>가 나란히 있고, 목표(주 <b data-g="goal">3</b>일)는 주마다 따로 세요. 주마다 요일별 운동한 날, 목표까지 남은 날이 보이고, 아래에 2주 칼로리 합계가 있어요. 가운데 <b>게이지</b>는 목표 일수만큼 칸이 나뉘어 있고, 운동한 날만큼 차요(기록권은 빗금, 다 채우면 초록색, 목표보다 더 하면 +n). ‹ › 로 지난 2주를 볼 수 있어요. 아래 운동 기록도 그 2주 동안의 기록이에요.</li>
         <li><b>내 페이지</b>: 맨 위 <b>이번 주 목표</b> 게이지와 지난 4주 결과, <b>내 목표</b>(아래 참고), 내 운동 요약, 업적, 최근 12주 그래프, 종목별 시간, 인바디 변화를 한눈에 봐요. 그래프 막대나 점을 누르면 정확한 값이 나와요.</li>
-        <li><b>내 목표</b>: 내 페이지에서 <b>+ 목표 추가</b>로 숫자로 잴 수 있는 목표(예: 스쿼트 500회)를 만들고, 할 때마다 <b>+ 기록</b>으로 숫자를 더해요. 배터리가 차듯 게이지가 채워지고 100%가 되면 달성이에요. <b>친구 공개</b>면 친구도 목표와 수치를 보고, <b>나만 보기</b>면 친구에게는 ‘비공개 목표’와 진행률(%)만 보여요.</li>
+        <li><b>내 목표</b>: 내 페이지에서 <b>+ 목표 추가</b>로 숫자로 잴 수 있는 목표(예: 스쿼트 500회)와 게이지 위에 붙일 이모지를 정하고, 할 때마다 <b>+ 기록</b>으로 숫자를 더해요. 세로 게이지가 아래에서 위로 차오르고 100%가 되면 달성이에요. <b>친구 공개</b>면 친구도 목표와 수치를 보고, <b>나만 보기</b>면 친구에게는 ‘비공개 목표’와 진행률(%)만 보여요.</li>
         <li>멤버 카드에서 <b>친구 이름</b>을 누르면 그 친구의 업적과 공개한 정보를 볼 수 있어요.</li>
         <li>멤버 카드는 옆으로 밀면 더 보여요.</li>
       </ul>

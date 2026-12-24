@@ -230,21 +230,33 @@
     const lv = pct >= 100 ? "full" : pct >= 60 ? "high" : pct >= 25 ? "mid" : "low";
     return `<span class="batt ${size || ""} ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%"><span class="bfill" style="--p:${pct}%"></span><span class="btxt num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>`;
   }
+  const DEFAULT_EMOJI = "🎯";
+  const goalEmoji = (g) => (g.private ? "" : g.emoji || DEFAULT_EMOJI);
+  // 내 페이지·친구 상세용 세로 게이지: 아래에서 위로 차오르고, 맨 위 동그란 캡에 목표 이모지
+  function vgauge(g) {
+    const pct = g.pct;
+    const lv = pct >= 100 ? "full" : pct >= 60 ? "high" : pct >= 25 ? "mid" : "low";
+    return `<div class="vg ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
+      <span class="vcap" aria-hidden="true">${g.private ? LOCK : esc(goalEmoji(g))}</span>
+      <span class="vtube"><span class="vfill" style="--p:${pct}%"></span><span class="vpct num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
+    </div>`;
+  }
   // 멤버 카드용 짧은 목록 (최대 3개)
   function cardGoalsHtml(memberId) {
     const gs = goalsOf(memberId).slice(0, 3);
     if (!gs.length) return "";
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : esc(g.title)}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
+    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : `${esc(goalEmoji(g))} ${esc(g.title)}`}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
   }
   // 친구 상세·내 페이지용 목록
   function goalListHtml(memberId, mine) {
     const gs = goalsOf(memberId);
     if (!gs.length) return mine ? `<p class="veil-note">아직 목표가 없어요. ‘+ 목표 추가’로 숫자로 잴 수 있는 목표를 만들어보세요. (예: 스쿼트 500회, 러닝 50km)</p>` : `<p class="veil-note">아직 목표가 없어요.</p>`;
-    return `<div class="glist">${gs.map((g) => `<div class="gitem${g.done ? " done" : ""}">
-        <div class="ghead"><b class="${g.private ? "priv" : ""}">${g.private ? `${LOCK}비공개 목표` : esc(g.title)}</b>${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>` : ""}${g.done ? `<span class="chip good">달성!</span>` : ""}</div>
-        ${battery(g.pct, "lg")}
-        ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}${g.done ? "" : ` · ${esc(fmtNum(Math.max(0, g.target - g.current)))}${esc(g.unit)} 남음`}</small>`}
-        ${mine ? `<div class="row-btns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}">삭제</button></div>` : ""}
+    return `<div class="vglist">${gs.map((g) => `<div class="vgitem${g.done ? " done" : ""}">
+        ${vgauge(g)}
+        <b class="vgtitle${g.private ? " priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>
+        ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.max(0, g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
+        ${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>
+        <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
       </div>`).join("")}</div>`;
   }
   const kcalIn = (list, a, b) => list.reduce((t, e) => t + (e.date >= a && e.date <= b ? Number(e.kcal) || 0 : 0), 0);
@@ -1236,12 +1248,19 @@
     $("#g-target").value = g ? g.target : "";
     $("#g-unit").value = g ? g.unit : "";
     $("#g-current").value = g ? g.current : "";
+    setGoalEmoji(g ? g.emoji || DEFAULT_EMOJI : DEFAULT_EMOJI);
     $("#g-currentField").hidden = !g;
     setGoalPub(g ? !!g.public : false);
     $("#goalErr").hidden = true;
     openSheet("goalSheet");
     if (!g) setTimeout(() => $("#g-title").focus(), 50);
   }
+  function setGoalEmoji(e) {
+    $("#g-emoji").value = e;
+    $("#g-emojis").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.e === e)));
+  }
+  $("#g-emojis").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-e]"); if (b) setGoalEmoji(b.dataset.e); });
+  $("#g-emoji").addEventListener("input", () => setGoalEmoji($("#g-emoji").value.trim()));
   $("#g-pub").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-v]"); if (b) setGoalPub(b.dataset.v === "Y"); });
   $("#g-units").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-u]"); if (b) $("#g-unit").value = b.dataset.u; });
   const numOk = (v, positive) => v !== "" && Number.isFinite(Number(v)) && (positive ? Number(v) > 0 : Number(v) >= 0);
@@ -1254,7 +1273,8 @@
     if (!unit) return err("단위를 적어주세요. (예: 회, 분, km)");
     if (GOAL.id && !numOk(current, false)) return err("지금까지 한 양은 0 이상인 숫자로 적어주세요.");
     const pub = $("#g-pub").querySelector('[aria-pressed="true"]').dataset.v === "Y";
-    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub };
+    const emoji = [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI;
+    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub, emoji };
     if (GOAL.id) goal.current = Number(current);
     const btn = $("#goalSave"); btn.disabled = true;
     try { apply(await api("saveGoal", { goal })); closeSheets(); toast(GOAL.id ? "목표를 고쳤어요" : "목표를 만들었어요"); }
