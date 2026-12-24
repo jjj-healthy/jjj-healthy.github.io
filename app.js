@@ -2278,7 +2278,7 @@
   // 테마: 기기마다 저장, 색은 style.css의 [data-skin] 토큰
   const SKINS = [
     ["", "블루베리", "#E2F0F8", "#2676B9", ["#09284A", "#2676B9", "#62B5E5", "#BDDEF4", "#E2F0F8"]], ["cherry", "벚꽃", "#E6EDF6", "#EC275F", ["#ec275f", "#f25477", "#ffa7a6", "#ffdcdc", "#d4e0ee"]], ["mint", "프레시 그린", "#EEF4DE", "#014A39", ["#0d2901", "#014a39", "#326105", "#7a9e06", "#b4d351"]],
-    ["lavender", "라벤더", "#F1EFFA", "#6D4ED8"], ["lemon", "선플라워", "#FBF3E1", "#6B2A24", ["#6b2a24", "#8a8744", "#daa437", "#cd6e52", "#fccd65"]], ["night", "다크 나이트", "#0F141B", "#8AA2FF"],
+    ["lavender", "라일락", "#F6F2FF", "#4B3B61", ["#4B3B61", "#A98BE3", "#CDB7F6", "#E9D9FF", "#F6F2FF"]], ["lemon", "선플라워", "#FBF3E1", "#6B2A24", ["#6b2a24", "#8a8744", "#daa437", "#cd6e52", "#fccd65"]], ["night", "달밤", "#060607", "#E3CDB3", ["#060607", "#111f28", "#484e52", "#afb9c5", "#e3cdb3"]],
   ];
   function renderSkins() {
     const cur = document.documentElement.dataset.skin || "";
