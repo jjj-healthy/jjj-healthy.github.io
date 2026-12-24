@@ -94,6 +94,7 @@
     S.loaded = true;
     if (!fromCache && data.me && data.entries) saveCache();
     render();
+    if (!fromCache && data.goals) checkMilestones();
   }
 
   // 마지막으로 받은 내용을 이 기기에 저장해 두고, 다음에 열 때 바로 보여줌
@@ -567,7 +568,7 @@
     const sheet = document.querySelector(`#${id} .sheet`);
     if (sheet) sheet.scrollTop = 0;
   }
-  function closeSheets() { document.querySelectorAll(".scrim").forEach((s) => (s.hidden = true)); }
+  function closeSheets() { document.querySelectorAll(".scrim").forEach((s) => (s.hidden = true)); setTimeout(showCheer, 80); }
   document.querySelectorAll(".scrim:not(.confirm)").forEach((s) => {
     s.addEventListener("click", (ev) => { if (ev.target === s || ev.target.closest("[data-close]")) closeSheets(); });
   });
@@ -1369,7 +1370,7 @@
       apply(await api("goalProgress", range ? { id: GOAL.id, value: Number(v) } : { id: GOAL.id, add: minus ? -Number(v) : Number(v) }));
       closeSheets();
       const after = S.goals.find((x) => x.id === GOAL.id);
-      toast(after && after.done && !before ? "목표 달성! 100% 충전 완료 ⚡" : minus ? "뺐어요" : "기록했어요");
+      if (!CHEER.queue.length) toast(after && after.done && !before ? "목표 달성! 100% 충전 완료 ⚡" : minus ? "뺐어요" : "기록했어요");
     } catch (e) { $("#gaErr").textContent = errText(e); $("#gaErr").hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); }
   });
@@ -1378,6 +1379,53 @@
     b.disabled = true;
     try { apply(await api("deleteGoal", { id: g.id })); toast("목표를 지웠어요"); }
     catch (e) { toast(errText(e)); b.disabled = false; }
+  }
+
+  // --- 목표 달성 구간 알림 (25 · 50 · 75 · 100%) ---
+  // 이 기기에서 목표마다 마지막으로 알려준 구간을 기억해 두고, 새로 넘은 구간만 팝업으로 알려줌.
+  // 처음 보는 목표(이 기기에서 처음 열었거나 새로 만든 목표)는 지금 구간을 기준으로 삼아서 지난 일은 알리지 않음.
+  // 구간 아래로 내려갔다가 다시 넘어도 이미 알려준 구간은 다시 띄우지 않음.
+  const MILESTONES = [25, 50, 75, 100];
+  const MS_STORE = "healthy.milestones";
+  const CHEER = { queue: [] };
+  const levelOf = (pct) => MILESTONES.filter((m) => pct >= m).pop() || 0;
+  function checkMilestones() {
+    let seen;
+    try { seen = JSON.parse(localStorage.getItem(MS_STORE) || "null"); } catch (_) { seen = null; }
+    const first = !seen || seen.k !== KEY;
+    const map = first ? {} : seen.g || {};
+    const next = {};
+    (S.goals || []).forEach((g) => {
+      const lv = levelOf(g.pct);
+      const was = map[g.id];
+      next[g.id] = was === undefined ? lv : Math.max(was, lv);
+      if (!first && was !== undefined && lv > was) CHEER.queue.push({ g: { ...g }, lv, mine: !!(S.me && g.memberId === S.me.id) });
+    });
+    try { localStorage.setItem(MS_STORE, JSON.stringify({ k: KEY, g: next })); } catch (_) {}
+    showCheer();
+  }
+  function showCheer() {
+    if (!CHEER.queue.length || anySheetOpen() || !S.loaded) return;
+    // 내 소식을 먼저, 같은 목표는 가장 높은 구간 하나만
+    const best = {};
+    CHEER.queue.forEach((c) => { if (!best[c.g.id] || c.lv > best[c.g.id].lv) best[c.g.id] = c; });
+    const items = Object.values(best).sort((a, b) => (b.mine - a.mine) || (b.lv - a.lv));
+    CHEER.queue = [];
+    const nameOf = (id) => (S.members.find((m) => m.id === id) || {}).name || "친구";
+    const line = (c) => {
+      const what = c.g.private ? "비공개 목표" : c.g.title;
+      const who = c.mine ? "" : `${nameOf(c.g.memberId)}님의 `;
+      return c.lv >= 100 ? `${who}${what} 목표 달성!` : `${who}${what} ${c.lv}% 돌파!`;
+    };
+    const sub = (c) => c.g.private ? "" : c.g.kind === "range"
+      ? `${fmtNum(c.g.start)} → ${fmtNum(c.g.current)} → ${fmtNum(c.g.target)}${c.g.unit}`
+      : `${fmtNum(c.g.current)} / ${fmtNum(c.g.target)} ${c.g.unit}`;
+    const top = items[0];
+    const allDone = items.some((c) => c.lv >= 100);
+    $("#cheerTitle").textContent = items.length > 1 ? "목표 소식이 있어요" : top.lv >= 100 ? (top.mine ? "목표 달성! 🎉" : "친구가 목표를 달성했어요 🎉") : (top.mine ? `${top.lv}% 돌파!` : "친구 목표 소식");
+    $("#cheerList").innerHTML = items.map((c) => `<div class="cheeritem${c.lv >= 100 ? " done" : ""}">${vgauge(c.g, "md")}<div class="cheertext"><b>${esc(line(c))}</b>${sub(c) ? `<small class="num">${esc(sub(c))}</small>` : ""}</div></div>`).join("");
+    $("#cheerConfetti").innerHTML = allDone ? Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.12}s;--r:${(i * 53) % 360}deg;--h:${(i * 47) % 360}"></i>`).join("") : "";
+    openSheet("cheerSheet");
   }
 
   // --- 업적과 레벨: 운동 기록만으로 계산 (모든 멤버에게 같은 결과) ---

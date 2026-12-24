@@ -692,3 +692,21 @@ button.passchip { cursor: pointer; }
 .gnum b { color: var(--ink); font-weight: 700; }
 #g-startField[hidden] { display: none; }
 #goalForm .pair { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
+
+/* 목표 달성 구간 팝업 */
+.sheet.cheer { position: relative; overflow: hidden; text-align: center; }
+.cheerlist { display: flex; flex-direction: column; gap: 12px; max-height: 60vh; overflow-y: auto; }
+.cheeritem { display: flex; align-items: center; gap: 16px; text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px; }
+.cheeritem.done { border-color: var(--good); background: var(--good-soft); }
+.cheeritem .vg { flex: none; }
+.cheertext { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cheertext b { font-size: 17px; word-break: keep-all; overflow-wrap: anywhere; }
+.cheertext small { font-size: 13px; color: var(--muted); }
+.confetti { position: absolute; inset: 0; pointer-events: none; }
+.confetti i { position: absolute; top: -12px; left: var(--x); width: 8px; height: 12px; border-radius: 2px; background: hsl(var(--h) 80% 60%); opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .confetti i { animation: confetti 1.8s ease-in var(--d) 2 both; }
+  #cheerSheet:not([hidden]) .sheet.cheer { animation: cheerpop .35s cubic-bezier(.3,1.4,.5,1) both; }
+}
+@keyframes confetti { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(420px) rotate(var(--r)); } }
+@keyframes cheerpop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }

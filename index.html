@@ -367,6 +367,16 @@
   </form>
 </div>
 
+<!-- 목표 달성 구간 알림 -->
+<div class="scrim" id="cheerSheet" hidden>
+  <div class="sheet cheer" role="dialog" aria-labelledby="cheerTitle">
+    <div class="confetti" id="cheerConfetti" aria-hidden="true"></div>
+    <h3 id="cheerTitle">목표 소식</h3>
+    <div class="cheerlist" id="cheerList"></div>
+    <div class="sheet-foot"><button type="button" class="btn primary" data-close>좋아요!</button></div>
+  </div>
+</div>
+
 <div class="scrim" id="passSheet" hidden>
   <form class="sheet" id="passForm" novalidate>
     <h3>기록권 쓰기</h3>
@@ -444,6 +454,7 @@
         <li>목표 카드의 <b>+ 기록</b>을 눌러요. 더해 가는 목표는 한 만큼 숫자를 더하고(+1·+5·+10·+50 버튼도 있어요, 잘못 넣었으면 <b>빼기</b>), 시작값 → 목표값 목표는 지금 값을 적고 <b>저장</b>해요. <b>수정</b>에서 지금 값을 직접 고칠 수도 있어요.</li>
         <li>세로 게이지가 아래에서 위로 차오르고, <b>100%</b>가 되면 초록색으로 바뀌며 달성이에요.</li>
         <li><b>공개 범위</b>: <b>친구 공개</b>면 친구도 목표 이름·수치·진행 상황을 다 봐요. <b>나만 보기</b>면 친구에게는 🔒 ‘비공개 목표’와 진행률(%)만 보이고, 이름·수치·이모지·사진은 안 보여요.</li>
+        <li><b>달성 구간 알림</b>: 목표가 <b>25% · 50% · 75% · 100%</b>를 넘으면 축하 팝업이 떠요. 내 목표는 기록한 바로 그때, 친구 목표는 앱을 열었을 때 그동안 넘은 구간을 모아서 보여줘요. 나만 보기 목표는 ‘비공개 목표 75% 돌파’처럼 %만 알려줘요. 같은 구간은 한 번만 알려줘요(기기마다 따로 기억해요).</li>
         <li>목표는 한 사람당 10개까지 만들 수 있어요. 다 한 목표는 <b>삭제</b>로 정리해요.</li>
       </ul>
     </details>
