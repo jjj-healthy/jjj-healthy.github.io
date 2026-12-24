@@ -228,7 +228,10 @@
     </div>`;
   }
   // --- 개인 목표: 한 칸짜리 배터리 게이지 ---
-  const goalsOf = (memberId) => (S.goals || []).filter((g) => g.memberId === memberId).sort((a, b) => (a.done === b.done ? a.at - b.at : a.done ? 1 : -1));
+  // 순서: 고정한 목표(고정한 순서대로) → 진행 중 → 달성한 목표
+  const goalsOf = (memberId) => (S.goals || []).filter((g) => g.memberId === memberId).sort((a, b) =>
+    (!!b.pinnedAt - !!a.pinnedAt) || (a.pinnedAt && b.pinnedAt ? a.pinnedAt - b.pinnedAt : 0) || (a.done === b.done ? a.at - b.at : a.done ? 1 : -1));
+  const PIN = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M6 1.5h4l-.6 4.2 2.6 2.3v1.5H8.8L8 14.5l-.8-5H4V8l2.6-2.3z" fill="currentColor"/></svg>`;
   const fmtNum = (n) => Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
   const BOLT = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" fill="currentColor"/></svg>`;
   const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
@@ -299,8 +302,11 @@
   function cardGoalsHtml(memberId, mine) {
     const gs = goalsOf(memberId);
     if (!gs.length) return `<p class="cgempty">${mine ? "내 페이지에서 목표를 만들어 보세요" : "아직 목표가 없어요"}</p>`;
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span>${!g.private && dDay(g) ? `<span class="cgdday${dDay(g) === "기간 끝" ? " over" : dDay(g) === "기간 안에 달성" ? " good" : ""}">${esc(dDay(g))}</span>` : ""}${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div>`).join("")}</div>`;
+    const pinned = gs.filter((g) => g.pinnedAt), rest = gs.filter((g) => !g.pinnedAt);
+    const big = pinned.map((g) => `<div class="cgpin${g.done ? " done" : ""}">${vgauge(g, "lg")}<div class="cgpininfo"><span class="pintag">${PIN}고정</span><b class="${g.private ? "priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>${g.private ? "" : `<small class="gnum num">${goalNums(g)}</small>`}${!g.private && dDay(g) ? `<span class="cgdday">${esc(dDay(g))}</span>` : ""}${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div></div>`).join("");
+    return `${big ? `<div class="cgpins">${big}</div>` : ""}${rest.length ? `<div class="cgoals">${rest.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span>${!g.private && dDay(g) ? `<span class="cgdday${dDay(g) === "기간 끝" ? " over" : dDay(g) === "기간 안에 달성" ? " good" : ""}">${esc(dDay(g))}</span>` : ""}${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div>`).join("")}</div>` : ""}`;
   }
+  const goalNums = (g) => g.kind === "range" ? `${esc(fmtNum(g.start))} → <b>${esc(fmtNum(g.current))}</b> → ${esc(fmtNum(g.target))}${esc(g.unit)}` : `${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}`;
 
 
   // 보상 한 줄: 무엇을 받는지, 얼마나 남았는지, 받기 버튼
@@ -319,14 +325,17 @@
   function goalListHtml(memberId, mine) {
     const gs = goalsOf(memberId);
     if (!gs.length) return mine ? `<p class="veil-note">아직 목표가 없어요. ‘+ 목표 추가’로 숫자로 잴 수 있는 목표를 만들어보세요. (예: 스쿼트 500회, 러닝 50km)</p>` : `<p class="veil-note">아직 목표가 없어요.</p>`;
-    return `<div class="vglist">${gs.map((g) => `<div class="vgitem${g.done ? " done" : ""}">
-        ${vgauge(g)}
+    return `<div class="vglist">${gs.map((g) => `<div class="vgitem${g.done ? " done" : ""}${g.pinnedAt ? " pinned" : ""}">
+        ${vgauge(g, g.pinnedAt ? "lg" : "")}
+        <div class="vginfo">
+        ${g.pinnedAt ? `<span class="pintag">${PIN}고정</span>` : ""}
         <b class="vgtitle${g.private ? " priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>
         ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${g.kind === "range" ? `${esc(fmtNum(g.start))} → <b>${esc(fmtNum(g.current))}</b> → ${esc(fmtNum(g.target))}${esc(g.unit)}` : `${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}`}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.abs(g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
         ${g.private ? "" : periodLine(g)}
         ${rewardLine(g, mine)}
         ${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>
-        <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
+        <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn pinbtn${g.pinnedAt ? " on" : ""}" data-goal="${g.pinnedAt ? "unpin" : "pin"}" data-id="${esc(g.id)}">${PIN}${g.pinnedAt ? "고정 해제" : "고정"}</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
+        </div>
       </div>`).join("")}</div>`;
   }
   const kcalIn = (list, a, b) => list.reduce((t, e) => t + (e.date >= a && e.date <= b ? Number(e.kcal) || 0 : 0), 0);
@@ -1296,6 +1305,7 @@
     if (b.dataset.goal === "add") return openGoalAdd(g);
     if (b.dataset.goal === "del") deleteGoal(g, b);
     if (b.dataset.goal === "claim" || b.dataset.goal === "unclaim") claimReward(g, b, b.dataset.goal === "claim");
+    if (b.dataset.goal === "pin" || b.dataset.goal === "unpin") pinGoal(g, b, b.dataset.goal === "pin");
   }
   function setGoalPub(on) {
     $("#g-pub").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.v === "Y") === on)));
@@ -1446,6 +1456,11 @@
     } catch (e) { $("#gaErr").textContent = errText(e); $("#gaErr").hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); }
   });
+  async function pinGoal(g, b, pinned) {
+    b.disabled = true;
+    try { apply(await api("pinGoal", { id: g.id, pinned })); toast(pinned ? "📌 고정했어요. 맨 앞에 크게 보여요" : "고정을 풀었어요"); }
+    catch (e) { toast(errText(e)); b.disabled = false; }
+  }
   async function claimReward(g, b, claimed) {
     b.disabled = true;
     try { apply(await api("claimReward", { id: g.id, claimed })); toast(claimed ? `🎁 ‘${g.reward}’ 보상을 받았어요. 축하해요!` : "받음 표시를 취소했어요"); }

@@ -14,11 +14,12 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
-  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId', 'kind', 'start', 'reward', 'rewardAt', 'fromDate', 'toDate'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId', 'kind', 'start', 'reward', 'rewardAt', 'fromDate', 'toDate', 'pinnedAt'],
 };
 // 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
 const MAX_GOALS = 10;
 const GOAL_MAX_NUM = 1000000000;
+const MAX_PINNED = 3;
 // 몸 정보(members 시트)와 인바디 측정값의 허용 범위
 const BODY_FIELDS = {
   height: { label: '키', min: 100, max: 250 },
@@ -411,6 +412,7 @@ const ACTIONS = {
           // 보상 내용이 그대로면 '받음' 표시도 그대로, 바꾸면 다시 받기 전으로
           reward, rewardAt: existing && reward && existing.reward === reward ? existing.rewardAt || '' : '',
           fromDate, toDate,
+          pinnedAt: existing ? existing.pinnedAt || '' : '',
         };
         writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
       });
@@ -443,6 +445,20 @@ const ACTIONS = {
       row[SHEETS.goals.indexOf('current')] = String(cur);
       row[SHEETS.goals.indexOf('updatedAt')] = now;
       row[SHEETS.goals.indexOf('doneAt')] = goalDone_(kind, Number(r.start) || 0, target, cur) ? r.doneAt || now : '';
+      writeRow_(t.sh, r._row, row);
+    });
+    return stateFor_(me);
+  },
+
+  // 목표 고정 (pinned: false면 해제). 고정한 목표는 다른 목표보다 앞에, 크게 보임
+  pinGoal: (me, req) => {
+    withLock_(() => {
+      const t = table_('goals');
+      const r = ownEntry_(t, me, req.id, false);
+      const on = req.pinned !== false;
+      if (on && !r.pinnedAt && t.rows.filter((g) => g.memberId === me.id && g.pinnedAt).length >= MAX_PINNED) throw fail_('invalid', '고정은 ' + MAX_PINNED + '개까지 할 수 있어요. 다른 목표의 고정을 풀고 다시 해주세요.');
+      const row = SHEETS.goals.map((c) => r[c]);
+      row[SHEETS.goals.indexOf('pinnedAt')] = on ? r.pinnedAt || String(Date.now()) : '';
       writeRow_(t.sh, r._row, row);
     });
     return stateFor_(me);
@@ -808,7 +824,7 @@ function goalsOut_(me, ids) {
     .map((r) => {
       const kind = r.kind === 'range' ? 'range' : 'add';
       const target = Number(r.target), current = Number(r.current) || 0, start = Number(r.start) || 0;
-      const o = { id: r.id, memberId: r.memberId, pct: goalPct_(kind, start, target, current), done: goalDone_(kind, start, target, current), at: Number(r.createdAt) || 0 };
+      const o = { id: r.id, memberId: r.memberId, pct: goalPct_(kind, start, target, current), done: goalDone_(kind, start, target, current), at: Number(r.createdAt) || 0, pinnedAt: Number(r.pinnedAt) || 0 };
       const mine = r.memberId === me.id;
       if (mine || r.public === 'Y') { o.kind = kind; if (kind === 'range') o.start = start; o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.reward = r.reward || ''; o.rewardAt = Number(r.rewardAt) || 0; o.from = isDate_(r.fromDate) ? r.fromDate : ''; o.to = isDate_(r.toDate) ? r.toDate : ''; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
       if (mine) o.public = r.public === 'Y';
