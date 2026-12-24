@@ -226,10 +226,7 @@
   const fmtNum = (n) => Number(n).toLocaleString("ko-KR", { maximumFractionDigits: 2 });
   const BOLT = `<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="M9 1.5 3.5 9H8l-1 5.5L12.5 7H8z" fill="currentColor"/></svg>`;
   const LOCK = `<svg viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`;
-  function battery(pct, size) {
-    const lv = pct >= 100 ? "full" : pct >= 60 ? "high" : pct >= 25 ? "mid" : "low";
-    return `<span class="batt ${size || ""} ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%"><span class="bfill" style="--p:${pct}%"></span><span class="btxt num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>`;
-  }
+
   const DEFAULT_EMOJI = "🎯";
   // 게이지 캡 내용: 이모지 · 짧은 글자 · 사진 (사진을 못 불러오면 🎯)
   function capHtml(g, previewUrl) {
@@ -241,20 +238,22 @@
     return esc(g.emoji || DEFAULT_EMOJI);
   }
   // 내 페이지·친구 상세용 세로 게이지: 아래에서 위로 차오르고, 맨 위 동그란 캡에 목표 이모지
-  function vgauge(g) {
+  function vgauge(g, size) {
     const pct = g.pct;
     // % 글자는 채움 위에 오면 흰색, 채움이 낮아 빈 칸 위에 오면 기본 글자색
-    return `<div class="vg${pct >= 100 ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
+    return `<div class="vg${size ? " " + size : ""}${pct >= 100 ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
       <span class="vcap" aria-hidden="true">${capHtml(g)}</span>
       <span class="vtube"><span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
     </div>`;
   }
-  // 멤버 카드용 짧은 목록 (최대 3개)
-  function cardGoalsHtml(memberId) {
-    const gs = goalsOf(memberId).slice(0, 3);
-    if (!gs.length) return "";
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : `<span class="mcap${g.cap === "text" ? " t" : ""}">${capHtml(g)}</span>${esc(g.title)}`}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
+  // 멤버 카드: 개인 목표 작은 세로 게이지 (최대 3개, 나머지는 +n)
+  function cardGoalsHtml(memberId, mine) {
+    const gs = goalsOf(memberId);
+    if (!gs.length) return `<p class="cgempty">${mine ? "내 페이지에서 목표를 만들어 보세요" : "아직 목표가 없어요"}</p>`;
+    const shown = gs.slice(0, 3);
+    return `<div class="cgoals">${shown.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "sm")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span></div>`).join("")}</div>${gs.length > 3 ? `<button type="button" class="linkbtn cgmore" data-member="${esc(memberId)}">목표 ${gs.length - 3}개 더 보기</button>` : ""}`;
   }
+
   // 친구 상세·내 페이지용 목록
   function goalListHtml(memberId, mine) {
     const gs = goalsOf(memberId);
@@ -348,7 +347,7 @@
     const beforeFines = SHOW_FINES && isWeek && mon < fineStart;
     $("#noFineNote").hidden = !beforeFines;
     if (beforeFines) $("#noFineNote").textContent = `벌금 계산 시작(${fineStart.getMonth() + 1}월 ${fineStart.getDate()}일 주) 전이라 이 주는 벌금이 없어요. 운동 기록은 그대로 남아 있어요.`;
-    $("#boardSub").textContent = isWeek ? "주마다 목표 · 요일별 운동한 날" : "날짜별 운동한 멤버";
+    $("#boardSub").textContent = isWeek ? `2주 달력 · 목표는 주 ${c.goal}일` : "날짜별 운동한 멤버";
     const rangeA = isWeek ? ymd(mon) : ymd(m1);
     const rangeB = isWeek ? ymd(sun) : ymd(mEnd);
 
@@ -365,50 +364,46 @@
       const thisMon = mondayOf(new Date());
       const rows = ms.map((m) => {
         const d1 = daysIn(m.list, mon), d2 = daysIn(m.list, mon2);
-        return { m, d1, d2, total: d1.size + d2.size, mins: minutesIn(m.list, mon) + minutesIn(m.list, mon2), kcal: kcalIn(m.list, ymd(mon), ymd(sun)) };
+        return { m, d1, d2, total: d1.size + d2.size, mins: minutesIn(m.list, mon) + minutesIn(m.list, mon2), kcal: kcalIn(m.list, ymd(mon), ymd(sun)), po: passOnlyDays(m.list) };
       }).sort((a, b) => b.total - a.total || b.mins - a.mins || String(a.m.name).localeCompare(String(b.m.name), "ko"));
       const anyRec = rows.some((r) => r.total > 0);
-      // 한 주의 칩: 지난 주 / 이번 주 / 아직 안 온 주
-      const weekChip = (m, wMon, done) => {
-        const cur = +wMon === +thisMon, future = wMon > thisMon;
-        if (done >= c.goal) return `<span class="chip good">달성</span>`;
-        if (future) return `<span class="chip off">시작 전</span>`;
-        const beforeJoin = !done && m.joinedAt && wMon < mondayOf(new Date(m.joinedAt));
-        if (!SHOW_FINES) return beforeJoin ? `<span class="chip off">참가 전</span>`
-          : !cur ? `<span class="chip off">미달</span>`
-          : c.goal - done > daysLeft ? `<span class="chip bad">미달 확정</span>` : `<span class="chip wait">${c.goal - done}일 더</span>`;
-        if ((wMon < fineStart) || beforeJoin) return `<span class="chip off">벌금 없음</span>`;
-        if (!cur) return fineFor(wMon) > 0 ? `<span class="chip bad">벌금 ${esc(won(fineFor(wMon)))}</span>` : `<span class="chip off">벌금 없음</span>`;
-        if (c.goal - done > daysLeft) return `<span class="chip bad">미달 확정</span>`;
-        return `<span class="chip wait">${c.goal - done}일 더</span>`;
+      // 한 주의 목표 상태: good(달성) · wait(진행 중) · bad(이번 주 못 채움 확정) · off(지난 주 미달, 아직 안 온 주, 참가 전)
+      const weekState = (m, wMon, done) => {
+        if (done >= c.goal) return ["good", "달성"];
+        if (wMon > thisMon) return ["off", "시작 전"];
+        if (!done && m.joinedAt && wMon < mondayOf(new Date(m.joinedAt))) return ["off", "참가 전"];
+        if (+wMon !== +thisMon) return SHOW_FINES && wMon >= fineStart && fineFor(wMon) > 0 ? ["bad", `벌금 ${won(fineFor(wMon))}`] : ["off", "미달"];
+        return c.goal - done > daysLeft ? ["bad", "미달 확정"] : ["wait", `${c.goal - done}일 더`];
       };
-      board.innerHTML = rows.map((r, i) => {
-        const passDays = passOnlyDays(r.m.list);
-        const weekBlock = (wMon, days, n) => {
-          const dots = WD.map((w, k) => {
-            const d = ymd(addDays(wMon, k));
-            const pass = passDays.has(d);
-            return `<span class="dot${days.has(d) ? (pass ? " pass" : " on") : ""}${d === today ? " today" : ""}" title="${d}${pass ? " 기록권" : ""}">${w}</span>`;
-          }).join("");
-          const wSun = addDays(wMon, 6);
-          return `<div class="wk${+wMon === +thisMon ? " now" : ""}${wMon > thisMon ? " later" : ""}">
-            <div class="wkhead"><span class="wklabel">${n}주차 <small class="num">${wMon.getMonth() + 1}.${wMon.getDate()}–${wSun.getMonth() === wMon.getMonth() ? "" : `${wSun.getMonth() + 1}.`}${wSun.getDate()}</small></span>${weekChip(r.m, wMon, days.size)}</div>
-            <div class="wkscore"><span class="count">${days.size}<small>/${c.goal}일</small></span>${goalGauge(r.m.list, wMon, c.goal)}</div>
-            <div class="dots">${dots}</div>
-          </div>`;
-        };
+      // 2주 달력: 날짜마다 운동한 멤버 얼굴, 주마다 아래에 멤버별 목표 현황
+      const weekRows = (wMon, key, n) => {
+        let cells = "";
+        for (let k = 0; k < 7; k++) {
+          const dt = addDays(wMon, k), ds = ymd(dt);
+          const who = rows.filter((r) => r[key].has(ds));
+          const faces = who.slice(0, 4).map((r) => `<span class="cface${r.po.has(ds) ? " pass" : ""}" title="${esc(r.m.name)}${r.po.has(ds) ? " (기록권)" : ""}">${avatar(r.m)}</span>`).join("") + (who.length > 4 ? `<em>+${who.length - 4}</em>` : "");
+          const label = `${dt.getMonth() + 1}월 ${dt.getDate()}일${who.length ? ": " + who.map((r) => r.m.name + (r.po.has(ds) ? "(기록권)" : "")).join(", ") : ""}`;
+          cells += `<button type="button" class="cday${who.length ? " has" : ""}${ds === today ? " today" : ""}${ds > today ? " future" : ""}" data-day="${ds}" aria-label="${esc(label)}"><span class="cnum">${dt.getDate() === 1 || k === 0 ? `${dt.getMonth() + 1}.` : ""}${dt.getDate()}</span><span class="cfaces">${faces}</span></button>`;
+        }
+        const wSun = addDays(wMon, 6);
+        const tally = rows.map((r) => {
+          const done = r[key].size, [st, txt] = weekState(r.m, wMon, done);
+          return `<span class="tchip ${st}" title="${esc(r.m.name)}: ${done}/${c.goal}일 · ${esc(txt)}">${avatar(r.m)}<b class="num">${done}/${c.goal}</b></span>`;
+        }).join("");
+        return cells + `<div class="ctally${+wMon === +thisMon ? " now" : ""}"><span class="tlabel">${n}주차 <small class="num">${wMon.getMonth() + 1}.${wMon.getDate()}–${wSun.getMonth() === wMon.getMonth() ? "" : `${wSun.getMonth() + 1}.`}${wSun.getDate()}</small></span><div class="tchips">${tally}</div></div>`;
+      };
+      const cal = `<div class="cal bwcal">${WD.map((w) => `<div class="wd">${w}</div>`).join("")}${weekRows(mon, "d1", 1)}${weekRows(mon2, "d2", 2)}</div>`;
+      const cards = rows.map((r, i) => {
         const isMe = S.me && r.m.id === S.me.id;
         return `<div class="mcard${isMe ? " mine" : ""}">
           <div class="mtop">${avatar(r.m)}${medalsHtml(r.m.id)}${anyRec ? `<span class="rank">${i + 1}위</span>` : ""}</div>
           <div class="name">${nameBtn(r.m)}${isMe ? `<span class="me">나</span>` : ""}${mottoHtml(r.m, "inline")}</div>
-          ${weekBlock(mon, r.d1, 1)}
-          ${weekBlock(mon2, r.d2, 2)}
-          ${isCurrent ? cardGoalsHtml(r.m.id) : ""}
+          ${cardGoalsHtml(r.m.id, isMe)}
           ${r.kcal ? `<span class="kcalsum">2주 약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
           ${r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}
         </div>`;
       }).join("");
-      board.innerHTML = `<div class="mstrip">${board.innerHTML}</div>`;
+      board.innerHTML = `${cal}<div class="mstrip">${cards}</div>`;
     }
     $("#boardKcalNote").hidden = !ms.some((m) => kcalIn(m.list, rangeA, rangeB) > 0);
 
@@ -430,7 +425,7 @@
         const mine = S.me && e.memberId === S.me.id;
         const d = parseYmd(e.date);
         let head = "";
-        if (e.date !== lastDate) { lastDate = e.date; head = `<div class="daylabel">${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일</div>`; }
+        if (e.date !== lastDate) { lastDate = e.date; head = `<div class="daylabel" id="day-${e.date}">${d.getMonth() + 1}월 ${d.getDate()}일 ${WD[(d.getDay() + 6) % 7]}요일</div>`; }
         const stats = [
           Number(e.minutes) > 0 ? `${Number(e.minutes)}분` : "",
           Number(e.km) > 0 ? `${Number(e.km)}km` : "",
@@ -1754,6 +1749,13 @@
     finally { btn.disabled = false; }
   });
   document.addEventListener("click", (ev) => { if (ev.target.closest("[data-usepass]")) openPass(); });
+  // 2주 달력의 날짜를 누르면 아래 운동 기록의 그 날짜로 이동
+  $("#board").addEventListener("click", (ev) => {
+    const b = ev.target.closest("[data-day]"); if (!b) return;
+    const el = document.getElementById("day-" + b.dataset.day);
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+    else toast("이 날은 기록이 없어요");
+  });
 
   // ---------- 이모지 반응 ----------
   const REACT_EMOJIS = ["👍", "🔥", "💪", "👏", "😂", "❤️"];
@@ -2087,7 +2089,7 @@
   $("#board").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-member]"); if (!b) return;
     const mine = S.me && b.dataset.member === S.me.id;
-    if (mine && b.classList.contains("medals")) { setView("me"); window.scrollTo(0, 0); }
+    if (mine && (b.classList.contains("medals") || b.classList.contains("cgmore"))) { setView("me"); window.scrollTo(0, 0); }
     else if (mine) openBody(); else openMember(b.dataset.member);
   });
   $("#signout").addEventListener("click", () => {
