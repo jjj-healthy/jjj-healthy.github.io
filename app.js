@@ -2277,12 +2277,13 @@
 
   // 테마: 기기마다 저장, 색은 style.css의 [data-skin] 토큰
   const SKINS = [
-    ["", "블루", "#EBEFF3", "#2147D6"], ["cherry", "체리 핑크", "#FBEFF3", "#D6336C"], ["mint", "민트", "#E9F5F0", "#0E8565"],
+    ["", "블루", "#EBEFF3", "#2147D6"], ["cherry", "벚꽃", "#E6EDF6", "#EC275F", ["#ec275f", "#f25477", "#ffa7a6", "#ffdcdc", "#d4e0ee"]], ["mint", "민트", "#E9F5F0", "#0E8565"],
     ["lavender", "라벤더", "#F1EFFA", "#6D4ED8"], ["lemon", "레몬", "#FAF7E6", "#946200"], ["night", "다크 나이트", "#0F141B", "#8AA2FF"],
   ];
   function renderSkins() {
     const cur = document.documentElement.dataset.skin || "";
-    $("#skins").innerHTML = SKINS.map(([id, name, bg, ac]) => `<button type="button" class="skin" data-skin="${id}" aria-pressed="${id === cur}"><span class="sw" style="background:${bg}"><i style="background:${ac}"></i></span>${name}</button>`).join("");
+    // 팔레트가 있는 테마는 다섯 색 띠로 미리보기
+    $("#skins").innerHTML = SKINS.map(([id, name, bg, ac, pal]) => `<button type="button" class="skin" data-skin="${id}" aria-pressed="${id === cur}">${pal ? `<span class="sw pal">${pal.map((c) => `<b style="background:${c}"></b>`).join("")}</span>` : `<span class="sw" style="background:${bg}"><i style="background:${ac}"></i></span>`}${name}</button>`).join("");
   }
   // 게이지 패턴: 기기마다 저장, 무늬는 style.css의 [data-pattern]
   const PATTERNS = [["", "없음"], ["dots", "물방울"], ["hearts", "하트"], ["stars", "별"], ["sparkles", "반짝이"], ["flowers", "꽃"], ["mix", "섞어서"]];

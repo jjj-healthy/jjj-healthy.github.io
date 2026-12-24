@@ -12,6 +12,10 @@
   --good-soft: #DBF1E3;
   --bad: #C2342A;
   --bad-soft: #FADFDB;
+  /* 테마 팔레트용 보조 색: 게이지 채움, 게이지 튜브 안, 운동한 날 칸 (테마가 정하지 않으면 기본색) */
+  --gauge: var(--accent);
+  --tube: var(--bg);
+  --calhas: var(--bg);
   --scrim: rgba(12, 18, 26, .55);
   --font-display: "Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   /* 본문은 휴대폰에 이미 있는 한글 글꼴을 써서 글꼴 내려받기를 줄임 */
@@ -24,7 +28,12 @@
   color-scheme: light only;
 }
 /* 테마: 같은 토큰을 테마마다 다시 정의 */
-:root[data-skin="cherry"] { --bg: #FBEFF3; --surface: #FFFFFF; --ink: #2A1520; --muted: #7A5A68; --line: #EED3DD; --accent: #C92A62; --accent-ink: #FFFFFF; --accent-soft: #FCE0EA; }
+:root[data-skin="cherry"] {
+  /* 벚꽃 팔레트: #ec275f 진분홍 · #f25477 핑크 · #ffa7a6 살구 · #ffdcdc 연분홍 · #d4e0ee 하늘 */
+  --bg: #E6EDF6; --surface: #FFFFFF; --ink: #3A1B27; --muted: #7C5F6C; --line: #FFC9C8;
+  --accent: #EC275F; --accent-ink: #FFFFFF; --accent-soft: #FFECEC;
+  --gauge: #F25477; --tube: #FFDCDC; --calhas: #FFDCDC;
+}
 :root[data-skin="mint"] { --bg: #E9F5F0; --surface: #FFFFFF; --ink: #10241D; --muted: #52695F; --line: #CDE4DA; --accent: #0E8565; --accent-ink: #FFFFFF; --accent-soft: #D3EFE4; }
 :root[data-skin="lavender"] { --bg: #F1EFFA; --surface: #FFFFFF; --ink: #1E1A33; --muted: #625C7F; --line: #DCD7EF; --accent: #6342D4; --accent-ink: #FFFFFF; --accent-soft: #E5DFFB; }
 :root[data-skin="lemon"] { --bg: #FAF7E6; --surface: #FFFFFF; --ink: #23200F; --muted: #69634A; --line: #EAE2BE; --accent: #8A5B00; --accent-ink: #FFFFFF; --accent-soft: #F6EBC4; }
@@ -252,6 +261,7 @@ img.avatar { object-fit: cover; }
 .cday.future { opacity: .45; }
 .cday .cnum { font-family: var(--font-num); font-size: 12px; color: var(--muted); }
 .cday.has .cnum { color: var(--ink); font-weight: 600; }
+.cday.has { background: var(--calhas); }
 .cdots { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .cdots i { width: 9px; height: 9px; border-radius: 50%; display: block; }
 .cdots i.pass { background: transparent; border: 2px dashed; box-sizing: border-box; }
@@ -529,7 +539,7 @@ button.passchip { cursor: pointer; }
 .gauge { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .gbar { flex: 1; display: grid; grid-template-columns: repeat(var(--n), 1fr); gap: 3px; min-width: 0; }
 .gbar i { height: 8px; border-radius: 99px; background: var(--line); position: relative; overflow: hidden; }
-.gbar i.on { background: var(--accent); }
+.gbar i.on { background: var(--gauge); }
 .gbar i.pass { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, var(--accent-soft) 3px 6px); }
 .gauge.full .gbar i.on { background: var(--good); }
 .gauge.full .gbar i.pass { background: repeating-linear-gradient(135deg, var(--good) 0 3px, var(--good-soft) 3px 6px); }
@@ -591,9 +601,9 @@ button.passchip { cursor: pointer; }
 .vglist { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
 .vgitem { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
 .vgitem.done { border-color: var(--good); }
-.vg { --c: var(--accent); --c2: color-mix(in srgb, var(--c) 60%, white); position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; margin-bottom: 4px; }
+.vg { --c: var(--gauge); --c2: color-mix(in srgb, var(--c) 60%, white); position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; margin-bottom: 4px; }
 .vg.full { --c: var(--good); }
-.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: var(--bg); border: 2px solid var(--line); }
+.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: var(--tube); border: 2px solid var(--line); }
 .vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 16px) * var(--p) / 100%); min-height: 0; border-radius: 24px; background: var(--c); }
 .vg:not([aria-valuenow="0"]) .vfill { min-height: 14px; }
 .vpct { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; align-items: center; justify-content: center; gap: 1px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
@@ -798,3 +808,5 @@ button.passchip { cursor: pointer; }
 .cgpininfo .gnum { font-size: 13px; color: var(--muted); }
 .cgpininfo .cgreward { font-size: 12px; white-space: normal; }
 .cgpins + .cgoals { border-top: 0; padding-top: 4px; }
+.skin .sw.pal { display: flex; overflow: hidden; padding: 0; gap: 0; }
+.skin .sw.pal b { flex: 1; height: 100%; }
