@@ -748,3 +748,19 @@ button.passchip { cursor: pointer; }
 .cgdday { font-size: 11px; font-weight: 700; color: var(--accent); font-family: var(--font-num); }
 .cgdday.over { color: var(--bad); }
 .cgdday.good { color: var(--good); }
+
+/* 게이지 패턴 테마: 단색 채움 위에 무늬 (기기마다 저장) */
+:root[data-pattern="stripes"] { --pat: repeating-linear-gradient(135deg, rgba(255,255,255,.3) 0 5px, transparent 5px 11px); --pats: auto; }
+:root[data-pattern="dots"] { --pat: radial-gradient(rgba(255,255,255,.4) 2.2px, transparent 2.7px); --pats: 10px 10px; }
+:root[data-pattern="checks"] { --pat: conic-gradient(rgba(255,255,255,.24) 25%, transparent 0 50%, rgba(255,255,255,.24) 0 75%, transparent 0); --pats: 12px 12px; }
+:root[data-pattern="waves"] { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M0 6 Q5 1 10 6 T20 6' fill='none' stroke='white' stroke-opacity='.4' stroke-width='2'/%3E%3C/svg%3E"); --pats: 20px 10px; }
+:root[data-pattern="hearts"] { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 13.5s-5-3.2-5-6.6A2.7 2.7 0 0 1 8 5.4a2.7 2.7 0 0 1 5 1.5c0 3.4-5 6.6-5 6.6z' fill='white' fill-opacity='.38'/%3E%3C/svg%3E"); --pats: 16px 16px; }
+:root[data-pattern="stars"] { --pat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.7L8 10.6l-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z' fill='white' fill-opacity='.4'/%3E%3C/svg%3E"); --pats: 16px 16px; }
+:root[data-pattern] .vfill { background-image: var(--pat); background-size: var(--pats); }
+.patsw { background-color: var(--accent); }
+.patsw[data-p="stripes"] { background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.3) 0 5px, transparent 5px 11px); }
+.patsw[data-p="dots"] { background-image: radial-gradient(rgba(255,255,255,.4) 2.2px, transparent 2.7px); background-size: 10px 10px; }
+.patsw[data-p="checks"] { background-image: conic-gradient(rgba(255,255,255,.24) 25%, transparent 0 50%, rgba(255,255,255,.24) 0 75%, transparent 0); background-size: 12px 12px; }
+.patsw[data-p="waves"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='10' viewBox='0 0 20 10'%3E%3Cpath d='M0 6 Q5 1 10 6 T20 6' fill='none' stroke='white' stroke-opacity='.4' stroke-width='2'/%3E%3C/svg%3E"); background-size: 20px 10px; }
+.patsw[data-p="hearts"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 13.5s-5-3.2-5-6.6A2.7 2.7 0 0 1 8 5.4a2.7 2.7 0 0 1 5 1.5c0 3.4-5 6.6-5 6.6z' fill='white' fill-opacity='.38'/%3E%3C/svg%3E"); background-size: 16px 16px; }
+.patsw[data-p="stars"] { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Cpath d='M8 2.5l1.6 3.4 3.7.4-2.8 2.5.8 3.7L8 10.6l-3.3 1.9.8-3.7-2.8-2.5 3.7-.4z' fill='white' fill-opacity='.4'/%3E%3C/svg%3E"); background-size: 16px 16px; }

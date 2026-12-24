@@ -34,7 +34,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
-<script>try { var sk = localStorage.getItem("healthy.skin"); if (sk) document.documentElement.dataset.skin = sk; } catch (e) {}</script>
+<script>try { var sk = localStorage.getItem("healthy.skin"); if (sk) document.documentElement.dataset.skin = sk; var pt = localStorage.getItem("healthy.pattern"); if (pt) document.documentElement.dataset.pattern = pt; } catch (e) {}</script>
 </head>
 <body>
 
@@ -527,7 +527,8 @@
       <summary>테마 바꾸기</summary>
       <ul>
         <li>맨 아래 <b>테마</b> 또는 내 페이지의 <b>테마</b>에서 블루·체리 핑크·민트·라벤더·레몬·다크 나이트 중 골라요.</li>
-        <li>고른 테마는 그 기기에만 적용돼요.</li>
+        <li>같은 화면 아래 <b>게이지 패턴</b>에서 목표 게이지 채움 위에 겹칠 무늬(줄무늬·물방울·체크·물결·하트·별)를 고를 수 있어요.</li>
+        <li>고른 테마와 패턴은 그 기기에만 적용돼요.</li>
       </ul>
     </details>
 
@@ -563,6 +564,8 @@
     <h3>테마</h3>
     <p class="veil-note">고른 테마는 이 기기에서만 적용돼요.</p>
     <div class="skins" id="skins"></div>
+    <div class="rulegroup"><b>게이지 패턴</b><span>목표 게이지 채움 위에 무늬를 겹쳐요</span></div>
+    <div class="skins pats" id="pats"></div>
     <div class="sheet-foot"><button type="button" class="btn" data-close>닫기</button></div>
   </div>
 </div>
