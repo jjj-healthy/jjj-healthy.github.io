@@ -16,6 +16,7 @@
   --gauge: var(--accent);
   --tube: var(--bg);
   --calhas: var(--bg);
+  --gauge-ink: var(--accent-ink); /* 게이지 채움 위 % 글자색 */
   --scrim: rgba(12, 18, 26, .55);
   --font-display: "Black Han Sans", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
   /* 본문은 휴대폰에 이미 있는 한글 글꼴을 써서 글꼴 내려받기를 줄임 */
@@ -28,6 +29,12 @@
   color-scheme: light only;
 }
 /* 테마: 같은 토큰을 테마마다 다시 정의 */
+:root:not([data-skin]) {
+  /* 블루베리 팔레트 (기본 테마): #09284A 네이비 · #2676B9 블루 · #62B5E5 스카이 · #BDDEF4 연하늘 · #E2F0F8 아주 연한 하늘 */
+  --bg: #E2F0F8; --surface: #FFFFFF; --ink: #09284A; --muted: #4A6178; --line: #BDDEF4;
+  --accent: #2676B9; --accent-ink: #FFFFFF; --accent-soft: #EAF4FB;
+  --gauge: #62B5E5; --gauge-ink: #09284A; --tube: #EEF6FB; --calhas: #BDDEF4;
+}
 :root[data-skin="cherry"] {
   /* 벚꽃 팔레트: #ec275f 진분홍 · #f25477 핑크 · #ffa7a6 살구 · #ffdcdc 연분홍 · #d4e0ee 하늘 */
   --bg: #E6EDF6; --surface: #FFFFFF; --ink: #3A1B27; --muted: #7C5F6C; --line: #FFC9C8;
@@ -622,7 +629,7 @@ button.passchip { cursor: pointer; }
 .vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 16px) * var(--p) / 100%); min-height: 0; border-radius: 24px; background: var(--c); }
 .vg:not([aria-valuenow="0"]) .vfill { min-height: 14px; }
 .vpct { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; align-items: center; justify-content: center; gap: 1px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
-.vpct.onfill { color: var(--accent-ink); text-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 35%, transparent); }
+.vpct.onfill { color: var(--gauge-ink); }
 .vg.full .vpct.onfill { color: #fff; }
 .vcap { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; line-height: 1;
   background: var(--surface); border: 2px solid var(--line); box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 12%, transparent); color: var(--muted); }
