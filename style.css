@@ -644,7 +644,7 @@ button.passchip { cursor: pointer; }
 #g-capImage .veil-note { margin: 0; }
 
 /* 2주 달력 */
-.bwcal { gap: 4px; }
+.bwcal { gap: 4px; padding-top: 10px; }
 .bwcal .cday { border: 0; font: inherit; color: inherit; text-align: left; min-height: 62px; padding: 4px 3px; cursor: pointer; }
 .bwcal .cday:not(.has) { cursor: default; }
 .cfaces { display: flex; flex-wrap: wrap; gap: 2px; justify-content: flex-start; }
@@ -688,3 +688,4 @@ button.passchip { cursor: pointer; }
 .vg.md .vpct svg { width: 10px; height: 10px; }
 .mcard.big .mwho .motto.inline { flex: none; }
 .mcard.big .mwho .name { flex-wrap: nowrap; }
+.calmonth { padding: 14px 16px 0; font-family: var(--font-display); font-size: 20px; }

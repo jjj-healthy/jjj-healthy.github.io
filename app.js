@@ -15,6 +15,11 @@
   const API = (window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.apiUrl) || "";
   // 벌금 화면 표시 여부 (config.js의 showFines). 꺼도 벌금 설정·기록은 그대로 남아 있어요.
   const SHOW_FINES = !!(window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.showFines);
+  // 기록권 화면 표시 여부 (config.js의 showPasses). 꺼도 이미 쓴 기록권과 남은 장수는 그대로 남아 있어요.
+  const SHOW_PASSES = !!(window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.showPasses);
+  // 맨 위 기본 규칙(주 n일 이상) 표시 여부 (config.js의 showRules)
+  const SHOW_RULES = !!(window.HEALTHY_CONFIG && window.HEALTHY_CONFIG.showRules);
+  document.querySelectorAll(".passonly").forEach((el) => (el.hidden = !SHOW_PASSES));
 
   const S = {
     me: null, members: [], entries: [], settings: null, loaded: false,
@@ -313,7 +318,7 @@
     const pot = ms.reduce((t, m) => t + fineSum(fineWeeks(m)), 0);
     const startD = mondayOf(parseYmd(c.start)); // 실제로 벌금 계산이 시작되는 월요일
     $("#rules").innerHTML =
-      `<span class="rule">주 ${c.goal}일 이상</span>` +
+      (SHOW_RULES ? `<span class="rule">주 ${c.goal}일 이상</span>` : "") +
       (SHOW_FINES ? `<span class="rule">미달 시 ${esc(won(c.fine))}</span>` +
       `<span class="rule">벌금은 ${startD.getMonth() + 1}월 ${startD.getDate()}일(월) 주부터</span>` +
       `<span class="rule pot">모인 벌금 <span class="num">${esc(won(pot))}</span></span>` : "") +
@@ -347,7 +352,7 @@
     const beforeFines = SHOW_FINES && isWeek && mon < fineStart;
     $("#noFineNote").hidden = !beforeFines;
     if (beforeFines) $("#noFineNote").textContent = `벌금 계산 시작(${fineStart.getMonth() + 1}월 ${fineStart.getDate()}일 주) 전이라 이 주는 벌금이 없어요. 운동 기록은 그대로 남아 있어요.`;
-    $("#boardSub").textContent = isWeek ? `목표는 주 ${c.goal}일` : "날짜별 운동한 멤버";
+    $("#boardSub").textContent = isWeek ? (SHOW_RULES ? `목표는 주 ${c.goal}일` : "") : "날짜별 운동한 멤버";
     const rangeA = isWeek ? ymd(mon) : ymd(m1);
     const rangeB = isWeek ? ymd(sun) : ymd(mEnd);
 
@@ -374,11 +379,14 @@
           const who = rows.filter((r) => r[key].has(ds));
           const faces = who.slice(0, 4).map((r) => `<span class="cface${r.po.has(ds) ? " pass" : ""}" title="${esc(r.m.name)}${r.po.has(ds) ? " (기록권)" : ""}">${avatar(r.m)}</span>`).join("") + (who.length > 4 ? `<em>+${who.length - 4}</em>` : "");
           const label = `${dt.getMonth() + 1}월 ${dt.getDate()}일${who.length ? ": " + who.map((r) => r.m.name + (r.po.has(ds) ? "(기록권)" : "")).join(", ") : ""}`;
-          cells += `<button type="button" class="cday${who.length ? " has" : ""}${ds === today ? " today" : ""}${ds > today ? " future" : ""}" data-day="${ds}" aria-label="${esc(label)}"><span class="cnum">${dt.getDate() === 1 || k === 0 ? `${dt.getMonth() + 1}.` : ""}${dt.getDate()}</span><span class="cfaces">${faces}</span></button>`;
+          cells += `<button type="button" class="cday${who.length ? " has" : ""}${ds === today ? " today" : ""}${ds > today ? " future" : ""}" data-day="${ds}" aria-label="${esc(label)}"><span class="cnum">${dt.getDate()}</span><span class="cfaces">${faces}</span></button>`;
         }
         return cells;
       };
-      const cal = `<div class="cal bwcal">${WD.map((w) => `<div class="wd">${w}</div>`).join("")}${weekRows(mon, "d1")}${weekRows(mon2, "d2")}</div>`;
+      // 달력 위에 무슨 달인지 (두 달에 걸치면 "12월 – 1월")
+      const mA = mon, mB = sun;
+      const monthTitle = mA.getMonth() === mB.getMonth() ? `${mA.getMonth() + 1}월` : `${mA.getMonth() + 1}월 – ${mB.getMonth() + 1}월`;
+      const cal = `<div class="calmonth">${monthTitle}</div><div class="cal bwcal">${WD.map((w) => `<div class="wd">${w}</div>`).join("")}${weekRows(mon, "d1")}${weekRows(mon2, "d2")}</div>`;
       // 멤버 카드: 접속한 나를 맨 앞에, 나머지는 이름순. 한 장씩 넘겨 봄
       const order = [...rows].sort((x, y) => (S.me && x.m.id === S.me.id ? -1 : S.me && y.m.id === S.me.id ? 1 : String(x.m.name).localeCompare(String(y.m.name), "ko")));
       const cards = order.map((r) => {
@@ -387,7 +395,7 @@
           <div class="mtop">${avatar(r.m)}<div class="mwho"><div class="name">${nameBtn(r.m)}${isMe ? `<span class="me">나</span>` : ""}</div>${mottoHtml(r.m, "inline")}</div>${medalsHtml(r.m.id)}</div>
           ${cardGoalsHtml(r.m.id, isMe)}
           <div class="mfoot">${r.kcal ? `<span class="kcalsum">2주 약 ${r.kcal.toLocaleString("ko-KR")}kcal</span>` : ""}
-          ${r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}</div>
+          ${SHOW_PASSES && r.m.passes > 0 ? (isMe ? `<button type="button" class="passchip" data-usepass>${TICKET}기록권 ${r.m.passes}장 · 쓰기</button>` : `<span class="passchip">${TICKET}기록권 ${r.m.passes}장</span>`) : ""}</div>
         </div>`;
       }).join("");
       const pagerDots = order.length > 1 ? `<div class="mdots" role="tablist" aria-label="멤버 카드">${order.map((r, i) => `<button type="button" role="tab" data-card="${i}" aria-label="${esc(r.m.name || "친구")}" aria-selected="${i === (S.cardIdx || 0)}"></button>`).join("")}</div>` : "";
@@ -655,7 +663,7 @@
     $("#f-memo").value = e?.memo || "";
     $("#f-hidden").checked = !!e?.hidden;
     setIntensity(e?.intensity || "normal");
-    $("#passHint").hidden = !!e || !myPasses();
+    $("#passHint").hidden = !SHOW_PASSES || !!e || !myPasses();
     if (!$("#passHint").hidden) $("#passHint").querySelector("button").textContent = `기록권 쓰기 (${myPasses()}장 남음)`;
     $("#f-photo").value = "";
     setPreview(e && validFileId(e.photo) ? photoSrc(e.photo, 800) : null);
@@ -833,7 +841,7 @@
   function renderRoster(roster) {
     $("#roster").innerHTML = roster.map((m) => `<div class="mrow">
         ${avatar(m)}<span class="mname">${esc(m.name)}${m.role === "admin" ? " · 관리자" : ""}</span>
-        <span class="passctl" aria-label="${esc(m.name)}의 기록권">${TICKET}<button type="button" class="act" data-act="pass-" data-id="${esc(m.id)}" aria-label="기록권 한 장 빼기"${m.passes ? "" : " disabled"}>−</button><b class="num">${m.passes || 0}</b><button type="button" class="act" data-act="pass+" data-id="${esc(m.id)}" aria-label="기록권 한 장 주기">+</button></span>
+        ${SHOW_PASSES ? "" : "<!--"}<span class="passctl" aria-label="${esc(m.name)}의 기록권">${TICKET}<button type="button" class="act" data-act="pass-" data-id="${esc(m.id)}" aria-label="기록권 한 장 빼기"${m.passes ? "" : " disabled"}>−</button><b class="num">${m.passes || 0}</b><button type="button" class="act" data-act="pass+" data-id="${esc(m.id)}" aria-label="기록권 한 장 주기">+</button></span>${SHOW_PASSES ? "" : "-->"}
         <span class="mbtns">
           <button type="button" class="act" data-act="copy" data-id="${esc(m.id)}">링크 복사</button>
           ${m.role === "admin" ? "" : `<button type="button" class="act" data-act="reset" data-id="${esc(m.id)}">재발급</button>
@@ -1623,9 +1631,9 @@
       ["이번 달 운동", monthDays, "일"],
       ["연속 목표 달성", streak, "주"],
       ["전체 운동일", dates.size, "일"],
-      ...(passUsed ? [["사용한 기록권", passUsed, "회"]] : []),
+      ...(SHOW_PASSES && passUsed ? [["사용한 기록권", passUsed, "회"]] : []),
       ["총 운동 시간", fmtMinutes(mins), ""],
-    ].concat(myPasses() ? [["남은 기록권", myPasses(), "장"]] : []).concat(km ? [["총 거리", km, "km"]] : []).concat(steps ? [["총 걸음 수", steps.toLocaleString("ko-KR"), "걸음"]] : []).concat(kcal ? [["총 소모 칼로리(약)", kcal.toLocaleString("ko-KR"), "kcal"]] : []);
+    ].concat(SHOW_PASSES && myPasses() ? [["남은 기록권", myPasses(), "장"]] : []).concat(km ? [["총 거리", km, "km"]] : []).concat(steps ? [["총 걸음 수", steps.toLocaleString("ko-KR"), "걸음"]] : []).concat(kcal ? [["총 소모 칼로리(약)", kcal.toLocaleString("ko-KR"), "kcal"]] : []);
 
     $("#mePage").innerHTML = `
       <div class="mehead">${avatar(meM)}
@@ -1713,6 +1721,7 @@
   // ---------- 기록권 ----------
   const myPasses = () => ((S.members.find((m) => S.me && m.id === S.me.id) || {}).passes) || 0;
   function openPass() {
+    if (!SHOW_PASSES) return;
     const n = myPasses();
     if (!n) { toast("남은 기록권이 없어요. 관리자에게 받을 수 있어요"); return; }
     const mineDates = new Set(S.entries.filter((e) => S.me && e.memberId === S.me.id).map((e) => e.date));
