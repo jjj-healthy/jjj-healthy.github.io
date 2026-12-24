@@ -540,10 +540,8 @@ button.passchip { cursor: pointer; }
 .gauge.big.full .gpct { color: var(--good); }
 @media (prefers-reduced-motion: no-preference) {
   .gbar i.on, .gbar i.pass { animation: gfill .45s ease-out both; animation-delay: calc(var(--i) * 70ms); transform-origin: left; }
-  .gauge.big.full .gbar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.55) 50%, transparent 70%); transform: translateX(-100%); animation: gshine 2.4s ease-in-out 0.8s infinite; }
 }
 @keyframes gfill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
-@keyframes gshine { 0% { transform: translateX(-100%); } 60%, 100% { transform: translateX(100%); } }
 .goalbox { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
 .goalbox.full { border-color: var(--good); }
 .goalbox h3 { margin: 0; }
@@ -595,11 +593,8 @@ button.passchip { cursor: pointer; }
 .vgitem.done { border-color: var(--good); }
 .vg { --c: var(--accent); --c2: color-mix(in srgb, var(--c) 60%, white); position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; margin-bottom: 4px; }
 .vg.full { --c: var(--good); }
-.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: var(--bg); border: 2px solid var(--line); box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 10%, transparent); }
-.vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 16px) * var(--p) / 100%); min-height: 0; border-radius: 24px;
-  background:
-    linear-gradient(90deg, transparent 18%, rgba(255,255,255,.35) 30%, transparent 44%),
-    linear-gradient(0deg, var(--c), color-mix(in srgb, var(--c) 70%, var(--surface))); }
+.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: var(--bg); border: 2px solid var(--line); }
+.vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 16px) * var(--p) / 100%); min-height: 0; border-radius: 24px; background: var(--c); }
 .vg:not([aria-valuenow="0"]) .vfill { min-height: 14px; }
 .vpct { position: absolute; left: 0; right: 0; bottom: 16px; display: flex; align-items: center; justify-content: center; gap: 1px; font-size: 15px; font-weight: 700; color: var(--ink); white-space: nowrap; }
 .vpct.onfill { color: var(--accent-ink); text-shadow: 0 1px 2px color-mix(in srgb, var(--ink) 35%, transparent); }
@@ -611,11 +606,9 @@ button.passchip { cursor: pointer; }
 .vg.full .vtube { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
 @media (prefers-reduced-motion: no-preference) {
   .vfill { animation: vcharge 1s cubic-bezier(.3,.7,.3,1) both; }
-  .vg.full .vfill::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(0deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%) 0 0 / 100% 250%; animation: vshine 2.4s linear 1.1s infinite; }
   .vg.full .vcap { animation: vpop .5s ease-out 1s both; }
 }
 @keyframes vcharge { from { height: 0; } }
-@keyframes vshine { from { background-position: 0 150%; } to { background-position: 0 -150%; } }
 @keyframes vpop { 0% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.18); } 100% { transform: translateX(-50%) scale(1); } }
 .vgtitle { font-size: 15px; margin-top: 2px; word-break: keep-all; overflow-wrap: anywhere; }
 .vgtitle.priv { color: var(--muted); }
