@@ -710,3 +710,32 @@ button.passchip { cursor: pointer; }
 }
 @keyframes confetti { 0% { opacity: 1; transform: translateY(0) rotate(0); } 100% { opacity: 0; transform: translateY(420px) rotate(var(--r)); } }
 @keyframes cheerpop { from { transform: scale(.92); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+/* 목표 보상: 튜브 맨 위 결승선 + 🎁 배지 */
+.vtube.hasreward::before { content: ""; position: absolute; left: 4px; right: 4px; top: 30px; border-top: 2px dashed color-mix(in srgb, #E8A317 70%, transparent); z-index: 1; pointer-events: none; }
+.vreward { position: absolute; right: -16px; top: 18px; z-index: 2; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; line-height: 1; background: #FFF4D6; border: 2px solid #E8A317; box-shadow: 0 2px 4px color-mix(in srgb, var(--ink) 15%, transparent); }
+.vreward.got { background: var(--good); border-color: var(--good); color: #fff; font-weight: 700; font-size: 14px; }
+.vreward.ready { box-shadow: 0 0 0 3px color-mix(in srgb, #E8A317 30%, transparent), 0 0 14px #E8A317; }
+.vg.md .vtube.hasreward::before { top: 24px; left: 3px; right: 3px; }
+.vg.md .vreward { right: -13px; top: 13px; width: 24px; height: 24px; font-size: 13px; border-width: 1.5px; }
+@media (prefers-reduced-motion: no-preference) {
+  .vreward.near { animation: giftwiggle 2.2s ease-in-out infinite; }
+  .vreward.ready { animation: giftbounce 1s ease-in-out infinite; }
+}
+@keyframes giftwiggle { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-14deg); } 90% { transform: rotate(12deg); } 95% { transform: rotate(-6deg); } }
+@keyframes giftbounce { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-4px) scale(1.12); } }
+.greward { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 10px; border-radius: 10px; background: #FFF8E6; border: 1px dashed #E8A317; }
+:root[data-skin="night"] .greward { background: #2E2614; }
+.greward .grtitle { font-size: 13px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere; }
+.greward small { font-size: 12px; color: var(--muted); }
+.greward.ready { border-style: solid; }
+.greward.ready small { color: #B47800; font-weight: 700; }
+.greward.got { background: var(--good-soft); border: 1px solid var(--good); }
+.greward.got small { color: var(--good); font-weight: 600; }
+.btn.rewardbtn { background: #E8A317; border-color: #E8A317; color: #fff; font-weight: 700; padding: 6px 10px; font-size: 13px; }
+.cheerreward { font-size: 13px; font-weight: 600; color: #B47800; background: #FFF4D6; border-radius: 8px; padding: 4px 8px; align-self: flex-start; }
+.cheerreward.ready { background: #E8A317; color: #fff; }
+.cheeritem .vg { margin-right: 12px; }
+.cgreward { font-size: 11px; color: #B47800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cgreward.got { color: var(--good); }
+.cgreward.ready { font-weight: 700; }

@@ -244,22 +244,39 @@
     return esc(g.emoji || DEFAULT_EMOJI);
   }
   // 내 페이지·친구 상세용 세로 게이지: 아래에서 위로 차오르고, 맨 위 동그란 캡에 목표 이모지
+  // 보상 상태: none(보상 없음) · far · near(75% 이상) · ready(달성, 아직 안 받음) · got(받음)
+  const rewardState = (g) => !g.reward ? "none" : g.rewardAt ? "got" : g.done ? "ready" : g.pct >= 75 ? "near" : "far";
   function vgauge(g, size) {
     const pct = g.pct;
+    const rs = rewardState(g);
+    // 보상이 있으면 튜브 맨 위(100% 결승선)에 🎁 배지와 점선
+    const badge = rs === "none" ? "" : `<span class="vreward ${rs}" title="보상: ${esc(g.reward)}">${rs === "got" ? "✓" : "🎁"}</span>`;
     // % 글자는 채움 위에 오면 흰색, 채움이 낮아 빈 칸 위에 오면 기본 글자색
     return `<div class="vg${size ? " " + size : ""}${pct >= 100 ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
       <span class="vcap" aria-hidden="true">${capHtml(g)}</span>
-      <span class="vtube"><span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
+      <span class="vtube${rs === "none" ? "" : " hasreward"}">${badge}<span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
     </div>`;
   }
   // 멤버 카드: 개인 목표 세로 게이지 (전부, 3열)
   function cardGoalsHtml(memberId, mine) {
     const gs = goalsOf(memberId);
     if (!gs.length) return `<p class="cgempty">${mine ? "내 페이지에서 목표를 만들어 보세요" : "아직 목표가 없어요"}</p>`;
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span></div>`).join("")}</div>`;
+    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span>${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div>`).join("")}</div>`;
   }
 
 
+  // 보상 한 줄: 무엇을 받는지, 얼마나 남았는지, 받기 버튼
+  function rewardLine(g, mine) {
+    const rs = rewardState(g);
+    if (rs === "none") return "";
+    const left = g.kind === "range" ? Math.abs(g.target - g.current) : Math.max(0, g.target - g.current);
+    const status = rs === "got" ? `받았어요 ✓ ${new Date(g.rewardAt).getMonth() + 1}.${new Date(g.rewardAt).getDate()}`
+      : rs === "ready" ? "보상 받을 시간이에요!"
+      : `${100 - g.pct}% · ${fmtNum(left)}${g.unit} 남음`;
+    const btn = !mine ? "" : rs === "ready" ? `<button type="button" class="btn rewardbtn" data-goal="claim" data-id="${esc(g.id)}">🎁 보상 받았어요</button>`
+      : rs === "got" ? `<button type="button" class="linkbtn" data-goal="unclaim" data-id="${esc(g.id)}">받음 취소</button>` : "";
+    return `<div class="greward ${rs}"><span class="grtitle">🎁 ${esc(g.reward)}</span><small>${esc(status)}</small>${btn}</div>`;
+  }
   // 친구 상세·내 페이지용 목록
   function goalListHtml(memberId, mine) {
     const gs = goalsOf(memberId);
@@ -268,6 +285,7 @@
         ${vgauge(g)}
         <b class="vgtitle${g.private ? " priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>
         ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${g.kind === "range" ? `${esc(fmtNum(g.start))} → <b>${esc(fmtNum(g.current))}</b> → ${esc(fmtNum(g.target))}${esc(g.unit)}` : `${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}`}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.abs(g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
+        ${rewardLine(g, mine)}
         ${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>
         <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
       </div>`).join("")}</div>`;
@@ -1238,6 +1256,7 @@
     if (b.dataset.goal === "edit") return openGoal(g);
     if (b.dataset.goal === "add") return openGoalAdd(g);
     if (b.dataset.goal === "del") deleteGoal(g, b);
+    if (b.dataset.goal === "claim" || b.dataset.goal === "unclaim") claimReward(g, b, b.dataset.goal === "claim");
   }
   function setGoalPub(on) {
     $("#g-pub").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", String((x.dataset.v === "Y") === on)));
@@ -1251,6 +1270,7 @@
     $("#g-unit").value = g ? g.unit : "";
     $("#g-current").value = g ? g.current : "";
     $("#g-start").value = g && g.kind === "range" ? g.start : "";
+    $("#g-reward").value = g ? g.reward || "" : "";
     setKind(g && g.kind === "range" ? "range" : "add");
     GOAL.file = null; GOAL.photo = g && g.cap === "image" ? g.photo : ""; $("#g-photo").value = "";
     const cap = g && g.cap ? g.cap : "emoji";
@@ -1324,7 +1344,7 @@
     if (cap === "text" && !text) return err("게이지에 넣을 글자를 적어주세요. (6자까지)");
     if (cap === "image" && !GOAL.file && !validFileId(GOAL.photo)) return err("게이지에 넣을 사진을 골라주세요.");
     const emoji = cap === "text" ? text : cap === "emoji" ? [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI : "";
-    const goal = { id: GOAL.id || undefined, kind: GOAL.kind, title, target: Number(target), unit, public: pub, emoji, cap };
+    const goal = { id: GOAL.id || undefined, kind: GOAL.kind, title, target: Number(target), unit, public: pub, emoji, cap, reward: $("#g-reward").value.trim().slice(0, 30) };
     if (range) goal.start = Number(start);
     // 종류를 바꾸면 지금 값은 새로 시작 (range는 시작값부터)
     if (editing) goal.current = Number(current);
@@ -1374,6 +1394,11 @@
     } catch (e) { $("#gaErr").textContent = errText(e); $("#gaErr").hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); }
   });
+  async function claimReward(g, b, claimed) {
+    b.disabled = true;
+    try { apply(await api("claimReward", { id: g.id, claimed })); toast(claimed ? `🎁 ‘${g.reward}’ 보상을 받았어요. 축하해요!` : "받음 표시를 취소했어요"); }
+    catch (e) { toast(errText(e)); b.disabled = false; }
+  }
   async function deleteGoal(g, b) {
     if (!confirm(`‘${g.title}’ 목표를 지울까요? 진행 기록도 함께 지워져요.`)) return;
     b.disabled = true;
@@ -1423,7 +1448,11 @@
     const top = items[0];
     const allDone = items.some((c) => c.lv >= 100);
     $("#cheerTitle").textContent = items.length > 1 ? "목표 소식이 있어요" : top.lv >= 100 ? (top.mine ? "목표 달성! 🎉" : "친구가 목표를 달성했어요 🎉") : (top.mine ? `${top.lv}% 돌파!` : "친구 목표 소식");
-    $("#cheerList").innerHTML = items.map((c) => `<div class="cheeritem${c.lv >= 100 ? " done" : ""}">${vgauge(c.g, "md")}<div class="cheertext"><b>${esc(line(c))}</b>${sub(c) ? `<small class="num">${esc(sub(c))}</small>` : ""}</div></div>`).join("");
+    // 보상까지 얼마나 가까워졌는지
+    const rewardNote = (c) => !c.g.reward ? ""
+      : c.lv >= 100 ? (c.mine ? `🎁 이제 ‘${c.g.reward}’ 보상을 받을 시간이에요!` : `🎁 보상: ${c.g.reward}`)
+      : `🎁 ‘${c.g.reward}’까지 ${100 - c.g.pct}% 남았어요`;
+    $("#cheerList").innerHTML = items.map((c) => `<div class="cheeritem${c.lv >= 100 ? " done" : ""}">${vgauge(c.g, "md")}<div class="cheertext"><b>${esc(line(c))}</b>${sub(c) ? `<small class="num">${esc(sub(c))}</small>` : ""}${rewardNote(c) ? `<span class="cheerreward${c.lv >= 100 ? " ready" : ""}">${esc(rewardNote(c))}</span>` : ""}</div></div>`).join("");
     $("#cheerConfetti").innerHTML = allDone ? Array.from({ length: 28 }, (_, i) => `<i style="--x:${(i * 37) % 100}%;--d:${(i % 7) * 0.12}s;--r:${(i * 53) % 360}deg;--h:${(i * 47) % 360}"></i>`).join("") : "";
     openSheet("cheerSheet");
   }

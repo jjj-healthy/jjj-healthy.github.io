@@ -14,7 +14,7 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
-  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId', 'kind', 'start'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId', 'kind', 'start', 'reward', 'rewardAt'],
 };
 // 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
 const MAX_GOALS = 10;
@@ -370,6 +370,8 @@ const ACTIONS = {
     // 게이지 맨 위 캡: 이모지(emoji) · 짧은 글자(text, 6자) · 사진(image). 비우면 화면에서 기본 🎯
     const capType = src.cap === 'text' || src.cap === 'image' ? src.cap : 'emoji';
     const emoji = capType === 'text' ? String(src.emoji || '').replace(/\s+/g, ' ').trim().slice(0, 6) : capType === 'emoji' ? String(src.emoji || '').replace(/\s+/g, '').slice(0, 16) : '';
+    // 100% 달성하면 받을 보상 (선택, 30자). 예: 피규어 사기
+    const reward = String(src.reward || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     if (!title) throw fail_('invalid', '목표 이름을 적어주세요.');
     if (!unit) throw fail_('invalid', '단위를 적어주세요. (예: 회, 분, km)');
     if (capType === 'text' && !emoji) throw fail_('invalid', '게이지에 넣을 글자를 적어주세요.');
@@ -401,6 +403,8 @@ const ACTIONS = {
           createdAt: existing ? existing.createdAt : now, updatedAt: now,
           doneAt: goalDone_(kind, start, target, cur) ? (existing && existing.doneAt) || now : '',
           emoji, capType, photoId, kind, start: kind === 'range' ? String(start) : '',
+          // 보상 내용이 그대로면 '받음' 표시도 그대로, 바꾸면 다시 받기 전으로
+          reward, rewardAt: existing && reward && existing.reward === reward ? existing.rewardAt || '' : '',
         };
         writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
       });
@@ -433,6 +437,21 @@ const ACTIONS = {
       row[SHEETS.goals.indexOf('current')] = String(cur);
       row[SHEETS.goals.indexOf('updatedAt')] = now;
       row[SHEETS.goals.indexOf('doneAt')] = goalDone_(kind, Number(r.start) || 0, target, cur) ? r.doneAt || now : '';
+      writeRow_(t.sh, r._row, row);
+    });
+    return stateFor_(me);
+  },
+
+  // 보상 받음 표시 (claimed: false면 취소). 목표를 달성한 뒤에만 받을 수 있음
+  claimReward: (me, req) => {
+    withLock_(() => {
+      const t = table_('goals');
+      const r = ownEntry_(t, me, req.id, false);
+      if (!r.reward) throw fail_('invalid', '이 목표에는 보상이 없어요.');
+      const kind = r.kind === 'range' ? 'range' : 'add';
+      if (req.claimed !== false && !goalDone_(kind, Number(r.start) || 0, Number(r.target) || 0, Number(r.current) || 0)) throw fail_('invalid', '목표를 달성하면 보상을 받을 수 있어요.');
+      const row = SHEETS.goals.map((c) => r[c]);
+      row[SHEETS.goals.indexOf('rewardAt')] = req.claimed === false ? '' : String(Date.now());
       writeRow_(t.sh, r._row, row);
     });
     return stateFor_(me);
@@ -785,7 +804,7 @@ function goalsOut_(me, ids) {
       const target = Number(r.target), current = Number(r.current) || 0, start = Number(r.start) || 0;
       const o = { id: r.id, memberId: r.memberId, pct: goalPct_(kind, start, target, current), done: goalDone_(kind, start, target, current), at: Number(r.createdAt) || 0 };
       const mine = r.memberId === me.id;
-      if (mine || r.public === 'Y') { o.kind = kind; if (kind === 'range') o.start = start; o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
+      if (mine || r.public === 'Y') { o.kind = kind; if (kind === 'range') o.start = start; o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.reward = r.reward || ''; o.rewardAt = Number(r.rewardAt) || 0; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
       if (mine) o.public = r.public === 'Y';
       else if (r.public !== 'Y') o.private = true;
       return o;
@@ -1124,11 +1143,11 @@ function backup() {
     writeTab_(ss, '운동 기록', tabs.entries);
     writeTab_(ss, '인바디', tabs.inbody);
     writeTab_(ss, '몸 정보', tabs.body);
-    writeTab_(ss, '목표', [['목표', '게이지 캡', '시작값', '목표 수치', '단위', '지금 값', '진행률', '공개', '달성일']].concat(
+    writeTab_(ss, '목표', [['목표', '게이지 캡', '시작값', '목표 수치', '단위', '지금 값', '진행률', '공개', '달성일', '보상', '보상 받은 날']].concat(
       table_('goals').rows.filter((g) => g.memberId === m.id).map((g) => {
         const t = Number(g.target) || 0, c = Number(g.current) || 0, k = g.kind === 'range' ? 'range' : 'add', st = Number(g.start) || 0;
         const day = g.doneAt ? Utilities.formatDate(new Date(Number(g.doneAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
-        return [g.title, g.capType === 'image' ? 'https://drive.google.com/file/d/' + (copies[g.photoId] || g.photoId) + '/view' : g.emoji || '', k === 'range' ? st : '', t, g.unit, c, goalPct_(k, st, t, c) + '%', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
+        return [g.title, g.capType === 'image' ? 'https://drive.google.com/file/d/' + (copies[g.photoId] || g.photoId) + '/view' : g.emoji || '', k === 'range' ? st : '', t, g.unit, c, goalPct_(k, st, t, c) + '%', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day, g.reward || '', g.rewardAt ? Utilities.formatDate(new Date(Number(g.rewardAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : ''];
       })));
     dropDefaultTab_(ss);
 
