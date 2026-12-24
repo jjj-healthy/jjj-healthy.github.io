@@ -14,7 +14,7 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
-  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId'],
 };
 // 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
 const MAX_GOALS = 10;
@@ -367,28 +367,42 @@ const ACTIONS = {
     const src = req.goal || {};
     const title = String(src.title || '').replace(/\s+/g, ' ').trim().slice(0, 30);
     const unit = String(src.unit || '').replace(/\s+/g, ' ').trim().slice(0, 10);
-    // 목표 끝에 붙는 이모지 (한두 글자). 비우면 화면에서 기본 🎯
-    const emoji = String(src.emoji || '').replace(/\s+/g, '').slice(0, 16);
+    // 게이지 맨 위 캡: 이모지(emoji) · 짧은 글자(text, 6자) · 사진(image). 비우면 화면에서 기본 🎯
+    const capType = src.cap === 'text' || src.cap === 'image' ? src.cap : 'emoji';
+    const emoji = capType === 'text' ? String(src.emoji || '').replace(/\s+/g, ' ').trim().slice(0, 6) : capType === 'emoji' ? String(src.emoji || '').replace(/\s+/g, '').slice(0, 16) : '';
     if (!title) throw fail_('invalid', '목표 이름을 적어주세요.');
     if (!unit) throw fail_('invalid', '단위를 적어주세요. (예: 회, 분, km)');
+    if (capType === 'text' && !emoji) throw fail_('invalid', '게이지에 넣을 글자를 적어주세요.');
     const target = goalNum_(src.target, '목표 수치는', true);
     const hasCurrent = src.current !== undefined && src.current !== null && src.current !== '';
     const current = hasCurrent ? goalNum_(src.current, '지금까지 한 양은', false) : null;
-    withLock_(() => {
-      const t = table_('goals');
-      const now = String(Date.now());
-      const existing = src.id ? ownEntry_(t, me, src.id, false) : null;
-      if (!existing && t.rows.filter((r) => r.memberId === me.id).length >= MAX_GOALS) throw fail_('invalid', '목표는 ' + MAX_GOALS + '개까지 만들 수 있어요. 다 한 목표를 지우고 다시 해주세요.');
-      const cur = current !== null ? current : existing ? Number(existing.current) || 0 : 0;
-      const row = {
-        id: existing ? existing.id : 'g' + uid_(12), memberId: me.id, title, target: String(target), unit,
-        current: String(cur), public: src.public ? 'Y' : '',
-        createdAt: existing ? existing.createdAt : now, updatedAt: now,
-        doneAt: cur >= target ? (existing && existing.doneAt) || now : '',
-        emoji,
-      };
-      writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
-    });
+    // 사진 업로드는 느리니까 잠금 밖에서 처리
+    const newPhoto = capType === 'image' && src.photo && src.photo.data ? savePhoto_(me, src.photo) : '';
+    let oldPhoto = '';
+    try {
+      withLock_(() => {
+        const t = table_('goals');
+        const now = String(Date.now());
+        const existing = src.id ? ownEntry_(t, me, src.id, false) : null;
+        if (!existing && t.rows.filter((r) => r.memberId === me.id).length >= MAX_GOALS) throw fail_('invalid', '목표는 ' + MAX_GOALS + '개까지 만들 수 있어요. 다 한 목표를 지우고 다시 해주세요.');
+        let photoId = existing ? existing.photoId || '' : '';
+        if (newPhoto || capType !== 'image') { oldPhoto = photoId; photoId = newPhoto; }
+        if (capType === 'image' && !photoId) throw fail_('invalid', '게이지에 넣을 사진을 골라주세요.');
+        const cur = current !== null ? current : existing ? Number(existing.current) || 0 : 0;
+        const row = {
+          id: existing ? existing.id : 'g' + uid_(12), memberId: me.id, title, target: String(target), unit,
+          current: String(cur), public: src.public ? 'Y' : '',
+          createdAt: existing ? existing.createdAt : now, updatedAt: now,
+          doneAt: cur >= target ? (existing && existing.doneAt) || now : '',
+          emoji, capType, photoId,
+        };
+        writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
+      });
+    } catch (err) {
+      if (newPhoto) trashPhoto_(newPhoto);
+      throw err;
+    }
+    if (oldPhoto) trashPhoto_(oldPhoto);
     return stateFor_(me);
   },
 
@@ -412,11 +426,14 @@ const ACTIONS = {
   },
 
   deleteGoal: (me, req) => {
+    let photo = '';
     withLock_(() => {
       const t = table_('goals');
       const r = ownEntry_(t, me, req.id, false);
+      photo = r.photoId;
       t.sh.deleteRow(r._row);
     });
+    if (photo) trashPhoto_(photo);
     return stateFor_(me);
   },
 
@@ -744,7 +761,7 @@ function goalsOut_(me, ids) {
       const target = Number(r.target), current = Number(r.current) || 0;
       const o = { id: r.id, memberId: r.memberId, pct: Math.min(100, Math.floor((current / target) * 100)), done: current >= target, at: Number(r.createdAt) || 0 };
       const mine = r.memberId === me.id;
-      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; }
+      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
       if (mine) o.public = r.public === 'Y';
       else if (r.public !== 'Y') o.private = true;
       return o;
@@ -1063,6 +1080,7 @@ function backup() {
     myEntries.forEach((e) => { if (e.photoId) wanted.push([e.photoId, e.date + '_' + e.kind]); });
     myInbody.forEach((r) => { if (r.photoId) wanted.push([r.photoId, r.date + '_인바디 결과지']); });
     if (m.avatar) wanted.push([m.avatar, '프로필 사진']);
+    table_('goals').rows.forEach((g) => { if (g.memberId === m.id && g.photoId) wanted.push([g.photoId, '목표_' + g.title]); });
     wanted.forEach(([id, label]) => {
       if (copies[id]) return;
       if (Date.now() - started > BACKUP_TIME_LIMIT_MS) { pending++; return; }
@@ -1082,11 +1100,11 @@ function backup() {
     writeTab_(ss, '운동 기록', tabs.entries);
     writeTab_(ss, '인바디', tabs.inbody);
     writeTab_(ss, '몸 정보', tabs.body);
-    writeTab_(ss, '목표', [['목표', '이모지', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
+    writeTab_(ss, '목표', [['목표', '게이지 캡', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
       table_('goals').rows.filter((g) => g.memberId === m.id).map((g) => {
         const t = Number(g.target) || 0, c = Number(g.current) || 0;
         const day = g.doneAt ? Utilities.formatDate(new Date(Number(g.doneAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
-        return [g.title, g.emoji || '', t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
+        return [g.title, g.capType === 'image' ? 'https://drive.google.com/file/d/' + (copies[g.photoId] || g.photoId) + '/view' : g.emoji || '', t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
       })));
     dropDefaultTab_(ss);
 

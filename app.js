@@ -231,21 +231,29 @@
     return `<span class="batt ${size || ""} ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%"><span class="bfill" style="--p:${pct}%"></span><span class="btxt num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>`;
   }
   const DEFAULT_EMOJI = "🎯";
-  const goalEmoji = (g) => (g.private ? "" : g.emoji || DEFAULT_EMOJI);
+  // 게이지 캡 내용: 이모지 · 짧은 글자 · 사진 (사진을 못 불러오면 🎯)
+  function capHtml(g, previewUrl) {
+    if (g.private) return LOCK;
+    if (g.cap === "image" && (previewUrl || validFileId(g.photo))) {
+      return `<img class="capimg" src="${esc(previewUrl || photoSrc(g.photo, 160))}" alt="" referrerpolicy="no-referrer" onerror="this.replaceWith(document.createTextNode('${DEFAULT_EMOJI}'))">`;
+    }
+    if (g.cap === "text" && g.emoji) return `<span class="captext${[...g.emoji].length > 3 ? " long" : ""}">${esc(g.emoji)}</span>`;
+    return esc(g.emoji || DEFAULT_EMOJI);
+  }
   // 내 페이지·친구 상세용 세로 게이지: 아래에서 위로 차오르고, 맨 위 동그란 캡에 목표 이모지
   function vgauge(g) {
     const pct = g.pct;
-    const lv = pct >= 100 ? "full" : pct >= 60 ? "high" : pct >= 25 ? "mid" : "low";
-    return `<div class="vg ${lv}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
-      <span class="vcap" aria-hidden="true">${g.private ? LOCK : esc(goalEmoji(g))}</span>
-      <span class="vtube"><span class="vfill" style="--p:${pct}%"></span><span class="vpct num">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
+    // % 글자는 채움 위에 오면 흰색, 채움이 낮아 빈 칸 위에 오면 기본 글자색
+    return `<div class="vg${pct >= 100 ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
+      <span class="vcap" aria-hidden="true">${capHtml(g)}</span>
+      <span class="vtube"><span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
     </div>`;
   }
   // 멤버 카드용 짧은 목록 (최대 3개)
   function cardGoalsHtml(memberId) {
     const gs = goalsOf(memberId).slice(0, 3);
     if (!gs.length) return "";
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : `${esc(goalEmoji(g))} ${esc(g.title)}`}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
+    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal"><span class="gt${g.private ? " priv" : ""}">${g.private ? `${LOCK}비공개 목표` : `<span class="mcap${g.cap === "text" ? " t" : ""}">${capHtml(g)}</span>${esc(g.title)}`}</span>${battery(g.pct, "sm")}</div>`).join("")}</div>`;
   }
   // 친구 상세·내 페이지용 목록
   function goalListHtml(memberId, mine) {
@@ -1248,16 +1256,40 @@
     $("#g-target").value = g ? g.target : "";
     $("#g-unit").value = g ? g.unit : "";
     $("#g-current").value = g ? g.current : "";
-    setGoalEmoji(g ? g.emoji || DEFAULT_EMOJI : DEFAULT_EMOJI);
+    GOAL.file = null; GOAL.photo = g && g.cap === "image" ? g.photo : ""; $("#g-photo").value = "";
+    const cap = g && g.cap ? g.cap : "emoji";
+    setGoalEmoji(cap === "emoji" ? (g && g.emoji) || DEFAULT_EMOJI : DEFAULT_EMOJI);
+    $("#g-text").value = cap === "text" ? g.emoji || "" : "";
+    setCap(cap);
     $("#g-currentField").hidden = !g;
     setGoalPub(g ? !!g.public : false);
     $("#goalErr").hidden = true;
     openSheet("goalSheet");
     if (!g) setTimeout(() => $("#g-title").focus(), 50);
   }
+  // 캡 종류 고르기: 이모지 / 글자 / 사진
+  function setCap(cap) {
+    GOAL.cap = cap;
+    $("#g-cap").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === cap)));
+    $("#g-capEmoji").hidden = cap !== "emoji";
+    $("#g-capText").hidden = cap !== "text";
+    $("#g-capImage").hidden = cap !== "image";
+    drawCapPreview();
+  }
+  function drawCapPreview() {
+    const g = { cap: GOAL.cap, emoji: GOAL.cap === "text" ? $("#g-text").value.trim() : $("#g-emoji").value.trim(), photo: GOAL.photo };
+    if (GOAL.url) URL.revokeObjectURL(GOAL.url);
+    GOAL.url = GOAL.file ? URL.createObjectURL(GOAL.file) : null;
+    $("#g-capPreview").innerHTML = GOAL.cap === "image" && !GOAL.url && !validFileId(GOAL.photo) ? `<span class="captext">사진</span>` : capHtml(g, GOAL.url);
+    $("#g-pick").textContent = GOAL.file || validFileId(GOAL.photo) ? "사진 바꾸기" : "사진 고르기";
+  }
+  $("#g-cap").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-v]"); if (b) setCap(b.dataset.v); });
+  $("#g-text").addEventListener("input", drawCapPreview);
+  $("#g-photo").addEventListener("change", () => { const f = $("#g-photo").files[0]; if (f) { GOAL.file = f; drawCapPreview(); } });
   function setGoalEmoji(e) {
     $("#g-emoji").value = e;
     $("#g-emojis").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.e === e)));
+    if (GOAL.cap) drawCapPreview();
   }
   $("#g-emojis").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-e]"); if (b) setGoalEmoji(b.dataset.e); });
   $("#g-emoji").addEventListener("input", () => setGoalEmoji($("#g-emoji").value.trim()));
@@ -1273,13 +1305,24 @@
     if (!unit) return err("단위를 적어주세요. (예: 회, 분, km)");
     if (GOAL.id && !numOk(current, false)) return err("지금까지 한 양은 0 이상인 숫자로 적어주세요.");
     const pub = $("#g-pub").querySelector('[aria-pressed="true"]').dataset.v === "Y";
-    const emoji = [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI;
-    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub, emoji };
+    const cap = GOAL.cap;
+    const text = [...$("#g-text").value.trim()].slice(0, 6).join("");
+    if (cap === "text" && !text) return err("게이지에 넣을 글자를 적어주세요. (6자까지)");
+    if (cap === "image" && !GOAL.file && !validFileId(GOAL.photo)) return err("게이지에 넣을 사진을 골라주세요.");
+    const emoji = cap === "text" ? text : cap === "emoji" ? [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI : "";
+    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub, emoji, cap };
     if (GOAL.id) goal.current = Number(current);
     const btn = $("#goalSave"); btn.disabled = true;
-    try { apply(await api("saveGoal", { goal })); closeSheets(); toast(GOAL.id ? "목표를 고쳤어요" : "목표를 만들었어요"); }
+    try {
+      if (cap === "image" && GOAL.file) {
+        btn.textContent = "사진 올리는 중…";
+        const blob = await squareCrop(GOAL.file);
+        goal.photo = { mime: blob.type || "image/jpeg", data: await toBase64(blob) };
+      }
+      apply(await api("saveGoal", { goal })); closeSheets(); toast(GOAL.id ? "목표를 고쳤어요" : "목표를 만들었어요");
+    }
     catch (e) { err(errText(e)); }
-    finally { btn.disabled = false; }
+    finally { btn.disabled = false; btn.textContent = "저장"; }
   });
   function openGoalAdd(g) {
     GOAL.id = g.id;
