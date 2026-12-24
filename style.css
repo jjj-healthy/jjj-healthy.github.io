@@ -34,7 +34,14 @@
   --accent: #EC275F; --accent-ink: #FFFFFF; --accent-soft: #FFECEC;
   --gauge: #F25477; --tube: #FFDCDC; --calhas: #FFDCDC;
 }
-:root[data-skin="mint"] { --bg: #E9F5F0; --surface: #FFFFFF; --ink: #10241D; --muted: #52695F; --line: #CDE4DA; --accent: #0E8565; --accent-ink: #FFFFFF; --accent-soft: #D3EFE4; }
+:root[data-skin="mint"] {
+  /* 프레시 그린 팔레트: #0d2901 흑녹 · #014a39 딥틸 · #326105 그린 · #7a9e06 올리브 · #b4d351 라임 */
+  --bg: #EEF4DE; --surface: #FFFFFF; --ink: #0D2901; --muted: #4F5E3F; --line: #CFE19A;
+  --accent: #014A39; --accent-ink: #FFFFFF; --accent-soft: #E3EFD0;
+  --gauge: #326105; --tube: #EAF2D2; --calhas: #DCEBA8;
+  /* 달성 색은 올리브(#7a9e06)를 글자로도 읽히게 조금 진하게 */
+  --good: #557A03; --good-soft: #E9F3C6;
+}
 :root[data-skin="lavender"] { --bg: #F1EFFA; --surface: #FFFFFF; --ink: #1E1A33; --muted: #625C7F; --line: #DCD7EF; --accent: #6342D4; --accent-ink: #FFFFFF; --accent-soft: #E5DFFB; }
 :root[data-skin="lemon"] { --bg: #FAF7E6; --surface: #FFFFFF; --ink: #23200F; --muted: #69634A; --line: #EAE2BE; --accent: #8A5B00; --accent-ink: #FFFFFF; --accent-soft: #F6EBC4; }
 :root[data-skin="night"] {

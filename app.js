@@ -2277,7 +2277,7 @@
 
   // 테마: 기기마다 저장, 색은 style.css의 [data-skin] 토큰
   const SKINS = [
-    ["", "블루", "#EBEFF3", "#2147D6"], ["cherry", "벚꽃", "#E6EDF6", "#EC275F", ["#ec275f", "#f25477", "#ffa7a6", "#ffdcdc", "#d4e0ee"]], ["mint", "민트", "#E9F5F0", "#0E8565"],
+    ["", "블루", "#EBEFF3", "#2147D6"], ["cherry", "벚꽃", "#E6EDF6", "#EC275F", ["#ec275f", "#f25477", "#ffa7a6", "#ffdcdc", "#d4e0ee"]], ["mint", "프레시 그린", "#EEF4DE", "#014A39", ["#0d2901", "#014a39", "#326105", "#7a9e06", "#b4d351"]],
     ["lavender", "라벤더", "#F1EFFA", "#6D4ED8"], ["lemon", "레몬", "#FAF7E6", "#946200"], ["night", "다크 나이트", "#0F141B", "#8AA2FF"],
   ];
   function renderSkins() {
