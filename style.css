@@ -563,9 +563,6 @@ button.passchip { cursor: pointer; }
 .batt::after { content: ""; position: absolute; right: -6px; top: 50%; width: 3px; height: 45%; transform: translateY(-50%); background: var(--ink); border-radius: 0 2px 2px 0; }
 .batt .bfill { display: block; height: 100%; width: var(--p); min-width: 0; border-radius: 3px; background: var(--c); }
 .batt .btxt { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 700; color: var(--ink); text-shadow: 0 0 3px var(--surface), 0 0 3px var(--surface); }
-.batt.low { --c: var(--bad); }
-.batt.mid { --c: #E8A317; }
-.batt.high { --c: var(--accent); }
 .batt.full { --c: var(--good); border-color: var(--good); }
 .batt.full::after { background: var(--good); }
 .batt.sm { height: 16px; border-width: 1.5px; border-radius: 4px; padding: 1.5px; }
@@ -619,23 +616,20 @@ button.passchip { cursor: pointer; }
 .vgitem { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 12px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center; min-width: 0; }
 .vgitem.done { border-color: var(--good); }
 .vg { --c: var(--accent); --c2: color-mix(in srgb, var(--c) 60%, white); position: relative; display: flex; flex-direction: column; align-items: center; padding-top: 30px; margin-bottom: 4px; }
-.vg.low { --c: #E5484D; }
-.vg.mid { --c: #E8A317; }
-.vg.high { --c: var(--accent); }
 .vg.full { --c: var(--good); }
-.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: #22262D; box-shadow: inset 0 3px 8px rgba(0,0,0,.55), 0 0 0 3px #3A3F48, 0 2px 0 3px #14171B; }
-.vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 12px) * var(--p) / 100%); min-height: 0; border-radius: 26px;
+.vtube { position: relative; display: block; width: 64px; height: 210px; padding: 6px; border-radius: 32px; background: var(--bg); border: 2px solid var(--line); box-shadow: inset 0 2px 5px color-mix(in srgb, var(--ink) 10%, transparent); }
+.vfill { position: absolute; left: 6px; right: 6px; bottom: 6px; height: calc((100% - 16px) * var(--p) / 100%); min-height: 0; border-radius: 24px;
   background:
-    linear-gradient(90deg, rgba(255,255,255,0) 15%, rgba(255,255,255,.45) 28%, rgba(255,255,255,0) 42%),
-    repeating-linear-gradient(0deg, transparent 0 21px, rgba(0,0,0,.16) 21px 23px),
-    linear-gradient(90deg, color-mix(in srgb, var(--c) 75%, black), var(--c) 35%, var(--c2) 60%, var(--c));
-  box-shadow: inset 0 -3px 0 rgba(0,0,0,.2), inset 0 3px 0 rgba(255,255,255,.35); }
+    linear-gradient(90deg, transparent 18%, rgba(255,255,255,.35) 30%, transparent 44%),
+    linear-gradient(0deg, var(--c), color-mix(in srgb, var(--c) 70%, var(--surface))); }
 .vg:not([aria-valuenow="0"]) .vfill { min-height: 14px; }
-.vpct { position: absolute; left: 0; right: 0; bottom: 14px; display: flex; align-items: center; justify-content: center; gap: 1px; font-size: 14px; font-weight: 700; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.7); }
+.vpct { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); display: flex; align-items: center; gap: 1px; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--surface); border-radius: 99px; padding: 2px 7px; white-space: nowrap; box-shadow: 0 1px 3px color-mix(in srgb, var(--ink) 18%, transparent); }
+.vg.full .vpct { color: var(--good); }
 .vcap { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 1; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 30px; line-height: 1;
-  background: radial-gradient(circle at 35% 30%, #4A505B, #22262D 70%); box-shadow: 0 0 0 3px #3A3F48, 0 3px 6px rgba(0,0,0,.35); color: #fff; }
+  background: var(--surface); border: 2px solid var(--line); box-shadow: 0 2px 6px color-mix(in srgb, var(--ink) 12%, transparent); color: var(--muted); }
 .vcap svg { width: 22px; height: 22px; }
-.vg.full .vcap { box-shadow: 0 0 0 3px var(--good), 0 0 14px color-mix(in srgb, var(--good) 70%, transparent); }
+.vg.full .vcap { border-color: var(--good); background: var(--good-soft); box-shadow: 0 0 12px color-mix(in srgb, var(--good) 45%, transparent); }
+.vg.full .vtube { border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
 @media (prefers-reduced-motion: no-preference) {
   .vfill { animation: vcharge 1s cubic-bezier(.3,.7,.3,1) both; }
   .vg.full .vfill::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(0deg, transparent 30%, rgba(255,255,255,.5) 50%, transparent 70%) 0 0 / 100% 250%; animation: vshine 2.4s linear 1.1s infinite; }
