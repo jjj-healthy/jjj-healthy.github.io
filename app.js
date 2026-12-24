@@ -244,6 +244,44 @@
     return esc(g.emoji || DEFAULT_EMOJI);
   }
   // 내 페이지·친구 상세용 세로 게이지: 아래에서 위로 차오르고, 맨 위 동그란 캡에 목표 이모지
+  // 기간: 시작일(없으면 만든 날)부터 마감일까지. 오늘까지 지난 비율 = 예상 진도
+  const dayNum = (ymdStr) => Math.round(parseYmd(ymdStr) / 864e5);
+  function periodOf(g) {
+    if (!g.to && !g.from) return null;
+    const today = dayNum(ymd(new Date()));
+    const from = g.from ? dayNum(g.from) : g.at ? dayNum(ymd(new Date(g.at))) : today;
+    const to = g.to ? dayNum(g.to) : null;
+    const p = { from, to, today, upcoming: today < from, left: to === null ? null : to - today };
+    p.ended = to !== null && today > to;
+    // 오늘 하루까지 포함해서 지난 비율
+    p.pace = to === null || p.upcoming ? null : Math.min(100, Math.max(0, Math.round(((today - from + 1) / (to - from + 1)) * 100)));
+    return p;
+  }
+  const md = (n) => { const d = new Date(n * 864e5); return `${d.getMonth() + 1}.${d.getDate()}`; };
+  // 짧은 D-day 글자 (카드용)
+  function dDay(g) {
+    const p = periodOf(g); if (!p) return "";
+    if (p.upcoming) return `${md(p.from)} 시작`;
+    if (p.left === null) return "";
+    if (p.ended) return g.done ? "기간 안에 달성" : "기간 끝";
+    return p.left === 0 ? "D-DAY" : `D-${p.left}`;
+  }
+  // 긴 설명 (내 페이지용): 남은 날짜 + 예정보다 앞서는지
+  function periodLine(g) {
+    const p = periodOf(g); if (!p) return "";
+    const range = `${md(p.from)}${p.to !== null ? ` – ${md(p.to)}` : " –"}`;
+    let state, cls = "";
+    if (p.upcoming) state = `${p.from - p.today}일 뒤 시작`;
+    else if (p.to === null) state = "마감일 없음";
+    else if (p.ended) { state = g.done ? "기간 안에 달성했어요 ✓" : `기간이 끝났어요 · ${g.pct}%에서 마감`; cls = g.done ? " good" : " over"; }
+    else if (g.done) { state = `${p.left === 0 ? "D-DAY" : `D-${p.left}`} · 달성!`; cls = " good"; }
+    else {
+      const ahead = g.pct >= p.pace;
+      state = `${p.left === 0 ? "D-DAY" : `D-${p.left}`} · ${ahead ? "예정보다 앞서요 👍" : `조금 서둘러요 (오늘 예상 ${p.pace}%)`}`;
+      cls = ahead ? " good" : " behind";
+    }
+    return `<div class="gperiod${cls}"><span class="num">📅 ${esc(range)}</span><small>${esc(state)}</small></div>`;
+  }
   // 보상 상태: none(보상 없음) · far · near(75% 이상) · ready(달성, 아직 안 받음) · got(받음)
   const rewardState = (g) => !g.reward ? "none" : g.rewardAt ? "got" : g.done ? "ready" : g.pct >= 75 ? "near" : "far";
   function vgauge(g, size) {
@@ -254,14 +292,14 @@
     // % 글자는 채움 위에 오면 흰색, 채움이 낮아 빈 칸 위에 오면 기본 글자색
     return `<div class="vg${size ? " " + size : ""}${pct >= 100 ? " full" : ""}" role="meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="진행률 ${pct}%">
       <span class="vcap" aria-hidden="true">${capHtml(g)}</span>
-      <span class="vtube${rs === "none" ? "" : " hasreward"}">${badge}<span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
+      <span class="vtube${rs === "none" ? "" : " hasreward"}">${badge}${(() => { const p = periodOf(g); return p && p.pace !== null && !p.ended && !g.done ? `<span class="vpace${g.pct >= p.pace ? " ahead" : ""}" style="--e:${p.pace}%" title="오늘 예상 진도 ${p.pace}%"></span>` : ""; })()}<span class="vfill" style="--p:${pct}%"></span><span class="vpct num${pct >= 18 ? " onfill" : ""}">${pct >= 100 ? BOLT : ""}${pct}%</span></span>
     </div>`;
   }
   // 멤버 카드: 개인 목표 세로 게이지 (전부, 3열)
   function cardGoalsHtml(memberId, mine) {
     const gs = goalsOf(memberId);
     if (!gs.length) return `<p class="cgempty">${mine ? "내 페이지에서 목표를 만들어 보세요" : "아직 목표가 없어요"}</p>`;
-    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span>${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div>`).join("")}</div>`;
+    return `<div class="cgoals">${gs.map((g) => `<div class="cgoal${g.done ? " done" : ""}">${vgauge(g, "md")}<span class="gt${g.private ? " priv" : ""}">${g.private ? "비공개" : esc(g.title)}</span>${!g.private && dDay(g) ? `<span class="cgdday${dDay(g) === "기간 끝" ? " over" : dDay(g) === "기간 안에 달성" ? " good" : ""}">${esc(dDay(g))}</span>` : ""}${g.reward ? `<span class="cgreward ${rewardState(g)}">${rewardState(g) === "got" ? "✓" : "🎁"} ${esc(g.reward)}</span>` : ""}</div>`).join("")}</div>`;
   }
 
 
@@ -285,6 +323,7 @@
         ${vgauge(g)}
         <b class="vgtitle${g.private ? " priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>
         ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${g.kind === "range" ? `${esc(fmtNum(g.start))} → <b>${esc(fmtNum(g.current))}</b> → ${esc(fmtNum(g.target))}${esc(g.unit)}` : `${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}`}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.abs(g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
+        ${g.private ? "" : periodLine(g)}
         ${rewardLine(g, mine)}
         ${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>
         <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
@@ -1271,6 +1310,8 @@
     $("#g-current").value = g ? g.current : "";
     $("#g-start").value = g && g.kind === "range" ? g.start : "";
     $("#g-reward").value = g ? g.reward || "" : "";
+    $("#g-from").value = g ? g.from || "" : ymd(new Date());
+    $("#g-to").value = g ? g.to || "" : "";
     setKind(g && g.kind === "range" ? "range" : "add");
     GOAL.file = null; GOAL.photo = g && g.cap === "image" ? g.photo : ""; $("#g-photo").value = "";
     const cap = g && g.cap ? g.cap : "emoji";
@@ -1296,6 +1337,14 @@
       ? "기록할 때마다 지금 값을 적어요. 시작값에서 목표값까지 얼마나 왔는지로 게이지가 차요. 몸무게처럼 숫자가 줄어드는 목표도, 늘어나는 목표도 돼요."
       : "할 때마다 한 만큼 숫자를 더해요. 예: 스쿼트 500회, 러닝 50km.";
   }
+  // 기간 빠른 선택: 시작일(없으면 오늘)부터 n일
+  $("#g-periods").addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-days]"); if (!b) return;
+    const n = Number(b.dataset.days);
+    if (!n) { $("#g-from").value = ""; $("#g-to").value = ""; return; }
+    if (!validDate($("#g-from").value)) $("#g-from").value = ymd(new Date());
+    $("#g-to").value = ymd(addDays(parseYmd($("#g-from").value), n - 1));
+  });
   $("#g-kind").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-v]"); if (b) setKind(b.dataset.v); });
   // 캡 종류 고르기: 이모지 / 글자 / 사진
   function setCap(cap) {
@@ -1337,6 +1386,9 @@
     if (range ? !numOk(target, false) : !numOk(target, true)) return err(range ? "목표값은 0 이상인 숫자로 적어주세요." : "목표 수치는 0보다 큰 숫자로 적어주세요.");
     if (range && Number(start) === Number(target)) return err("시작값과 목표값이 같아요. 다르게 적어주세요.");
     if (!unit) return err("단위를 적어주세요. (예: 회, 분, km)");
+    const from = $("#g-from").value, to = $("#g-to").value;
+    if ((from && !validDate(from)) || (to && !validDate(to))) return err("기간 날짜를 확인해주세요.");
+    if (from && to && to < from) return err("마감일이 시작일보다 빨라요.");
     if (editing && !numOk(current, false)) return err(range ? "지금 값은 0 이상인 숫자로 적어주세요." : "지금까지 한 양은 0 이상인 숫자로 적어주세요.");
     const pub = $("#g-pub").querySelector('[aria-pressed="true"]').dataset.v === "Y";
     const cap = GOAL.cap;
@@ -1344,7 +1396,7 @@
     if (cap === "text" && !text) return err("게이지에 넣을 글자를 적어주세요. (6자까지)");
     if (cap === "image" && !GOAL.file && !validFileId(GOAL.photo)) return err("게이지에 넣을 사진을 골라주세요.");
     const emoji = cap === "text" ? text : cap === "emoji" ? [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI : "";
-    const goal = { id: GOAL.id || undefined, kind: GOAL.kind, title, target: Number(target), unit, public: pub, emoji, cap, reward: $("#g-reward").value.trim().slice(0, 30) };
+    const goal = { id: GOAL.id || undefined, kind: GOAL.kind, title, target: Number(target), unit, public: pub, emoji, cap, reward: $("#g-reward").value.trim().slice(0, 30), fromDate: from, toDate: to };
     if (range) goal.start = Number(start);
     // 종류를 바꾸면 지금 값은 새로 시작 (range는 시작값부터)
     if (editing) goal.current = Number(current);

@@ -732,3 +732,19 @@ button.passchip { cursor: pointer; }
 .cgreward { font-size: 11px; color: #B47800; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cgreward.got { color: var(--good); }
 .cgreward.ready { font-weight: 700; }
+
+/* 목표 기간: 오늘 예상 진도 눈금 + 남은 날짜 */
+.vpace { position: absolute; left: -7px; width: 12px; height: 3px; border-radius: 2px; background: var(--ink); bottom: calc(6px + (100% - 16px) * var(--e) / 100%); z-index: 2; }
+.vpace::after { content: ""; position: absolute; left: 100%; top: 50%; width: 52px; border-top: 1.5px dotted color-mix(in srgb, var(--ink) 45%, transparent); }
+.vpace.ahead { background: var(--good); }
+.vg.md .vpace { bottom: calc(4px + (100% - 8px) * var(--e) / 100%); left: -6px; width: 10px; }
+.vg.md .vpace::after { width: 36px; }
+.gperiod { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 12px; }
+.gperiod span { color: var(--muted); }
+.gperiod small { font-size: 12px; font-weight: 600; color: var(--muted); }
+.gperiod.good small { color: var(--good); }
+.gperiod.behind small { color: var(--accent); }
+.gperiod.over small { color: var(--bad); }
+.cgdday { font-size: 11px; font-weight: 700; color: var(--accent); font-family: var(--font-num); }
+.cgdday.over { color: var(--bad); }
+.cgdday.good { color: var(--good); }
