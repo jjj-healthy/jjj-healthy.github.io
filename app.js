@@ -2270,7 +2270,11 @@
     $("#skins").innerHTML = SKINS.map(([id, name, bg, ac]) => `<button type="button" class="skin" data-skin="${id}" aria-pressed="${id === cur}"><span class="sw" style="background:${bg}"><i style="background:${ac}"></i></span>${name}</button>`).join("");
   }
   // 게이지 패턴: 기기마다 저장, 무늬는 style.css의 [data-pattern]
-  const PATTERNS = [["", "없음"], ["stripes", "줄무늬"], ["dots", "물방울"], ["checks", "체크"], ["waves", "물결"], ["hearts", "하트"], ["stars", "별"]];
+  const PATTERNS = [["", "없음"], ["dots", "물방울"], ["hearts", "하트"], ["stars", "별"], ["sparkles", "반짝이"], ["flowers", "꽃"], ["mix", "섞어서"]];
+  // 예전 패턴(줄무늬·체크·물결)을 골라 뒀던 기기는 없음으로 돌림
+  if (document.documentElement.dataset.pattern && !PATTERNS.some(([id]) => id === document.documentElement.dataset.pattern)) {
+    delete document.documentElement.dataset.pattern; try { localStorage.removeItem("healthy.pattern"); } catch (_) {}
+  }
   function renderPats() {
     const cur = document.documentElement.dataset.pattern || "";
     $("#pats").innerHTML = PATTERNS.map(([id, name]) => `<button type="button" class="skin" data-pat="${id}" aria-pressed="${id === cur}"><span class="sw patsw" data-p="${id}"></span>${name}</button>`).join("");
