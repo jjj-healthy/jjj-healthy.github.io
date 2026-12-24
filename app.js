@@ -266,7 +266,7 @@
     return `<div class="vglist">${gs.map((g) => `<div class="vgitem${g.done ? " done" : ""}">
         ${vgauge(g)}
         <b class="vgtitle${g.private ? " priv" : ""}">${g.private ? "비공개 목표" : esc(g.title)}</b>
-        ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.max(0, g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
+        ${g.private ? `<small class="gnum">목표 내용은 나만 보기예요</small>` : `<small class="gnum num">${g.kind === "range" ? `${esc(fmtNum(g.start))} → <b>${esc(fmtNum(g.current))}</b> → ${esc(fmtNum(g.target))}${esc(g.unit)}` : `${esc(fmtNum(g.current))} / ${esc(fmtNum(g.target))} ${esc(g.unit)}`}</small>${g.done ? `<span class="chip good">달성!</span>` : `<small class="gleft">${esc(fmtNum(Math.abs(g.target - g.current)))}${esc(g.unit)} 남음</small>`}`}
         ${mine ? `<span class="gpub${g.public ? " on" : ""}">${g.public ? "친구 공개" : "나만 보기"}</span>
         <div class="vgbtns"><button type="button" class="btn primary" data-goal="add" data-id="${esc(g.id)}">+ 기록</button><button type="button" class="btn" data-goal="edit" data-id="${esc(g.id)}">수정</button><button type="button" class="btn danger" data-goal="del" data-id="${esc(g.id)}" aria-label="삭제">삭제</button></div>` : ""}
       </div>`).join("")}</div>`;
@@ -1249,6 +1249,8 @@
     $("#g-target").value = g ? g.target : "";
     $("#g-unit").value = g ? g.unit : "";
     $("#g-current").value = g ? g.current : "";
+    $("#g-start").value = g && g.kind === "range" ? g.start : "";
+    setKind(g && g.kind === "range" ? "range" : "add");
     GOAL.file = null; GOAL.photo = g && g.cap === "image" ? g.photo : ""; $("#g-photo").value = "";
     const cap = g && g.cap ? g.cap : "emoji";
     setGoalEmoji(cap === "emoji" ? (g && g.emoji) || DEFAULT_EMOJI : DEFAULT_EMOJI);
@@ -1260,6 +1262,20 @@
     openSheet("goalSheet");
     if (!g) setTimeout(() => $("#g-title").focus(), 50);
   }
+  // 목표 종류: add(0부터 더해 가기) · range(시작값 → 목표값, 예: 몸무게 60 → 55kg)
+  function setKind(kind) {
+    GOAL.kind = kind;
+    $("#g-kind").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.v === kind)));
+    const range = kind === "range";
+    $("#g-startField").hidden = !range;
+    $("#g-targetLabel").textContent = range ? "목표값 (숫자)" : "목표 수치 (숫자)";
+    $("#g-target").placeholder = range ? "예: 55" : "예: 500";
+    $("#g-currentLabel").textContent = range ? "지금 값 (잘못 넣었으면 여기서 고쳐요)" : "지금까지 한 양 (잘못 넣었으면 여기서 고쳐요)";
+    $("#g-kindNote").textContent = range
+      ? "기록할 때마다 지금 값을 적어요. 시작값에서 목표값까지 얼마나 왔는지로 게이지가 차요. 몸무게처럼 숫자가 줄어드는 목표도, 늘어나는 목표도 돼요."
+      : "할 때마다 한 만큼 숫자를 더해요. 예: 스쿼트 500회, 러닝 50km.";
+  }
+  $("#g-kind").addEventListener("click", (ev) => { const b = ev.target.closest("button[data-v]"); if (b) setKind(b.dataset.v); });
   // 캡 종류 고르기: 이모지 / 글자 / 사진
   function setCap(cap) {
     GOAL.cap = cap;
@@ -1293,18 +1309,24 @@
     ev.preventDefault();
     const err = (t) => { $("#goalErr").textContent = t; $("#goalErr").hidden = false; };
     const title = $("#g-title").value.trim(), target = $("#g-target").value.trim(), unit = $("#g-unit").value.trim(), current = $("#g-current").value.trim();
+    const range = GOAL.kind === "range", start = $("#g-start").value.trim();
+    const editing = GOAL.id && (S.goals.find((x) => x.id === GOAL.id) || {}).kind === GOAL.kind;
     if (!title) return err("목표 이름을 적어주세요.");
-    if (!numOk(target, true)) return err("목표 수치는 0보다 큰 숫자로 적어주세요.");
+    if (range && !numOk(start, false)) return err("시작값은 0 이상인 숫자로 적어주세요.");
+    if (range ? !numOk(target, false) : !numOk(target, true)) return err(range ? "목표값은 0 이상인 숫자로 적어주세요." : "목표 수치는 0보다 큰 숫자로 적어주세요.");
+    if (range && Number(start) === Number(target)) return err("시작값과 목표값이 같아요. 다르게 적어주세요.");
     if (!unit) return err("단위를 적어주세요. (예: 회, 분, km)");
-    if (GOAL.id && !numOk(current, false)) return err("지금까지 한 양은 0 이상인 숫자로 적어주세요.");
+    if (editing && !numOk(current, false)) return err(range ? "지금 값은 0 이상인 숫자로 적어주세요." : "지금까지 한 양은 0 이상인 숫자로 적어주세요.");
     const pub = $("#g-pub").querySelector('[aria-pressed="true"]').dataset.v === "Y";
     const cap = GOAL.cap;
     const text = [...$("#g-text").value.trim()].slice(0, 6).join("");
     if (cap === "text" && !text) return err("게이지에 넣을 글자를 적어주세요. (6자까지)");
     if (cap === "image" && !GOAL.file && !validFileId(GOAL.photo)) return err("게이지에 넣을 사진을 골라주세요.");
     const emoji = cap === "text" ? text : cap === "emoji" ? [...$("#g-emoji").value.replace(/\s+/g, "")].slice(0, 8).join("") || DEFAULT_EMOJI : "";
-    const goal = { id: GOAL.id || undefined, title, target: Number(target), unit, public: pub, emoji, cap };
-    if (GOAL.id) goal.current = Number(current);
+    const goal = { id: GOAL.id || undefined, kind: GOAL.kind, title, target: Number(target), unit, public: pub, emoji, cap };
+    if (range) goal.start = Number(start);
+    // 종류를 바꾸면 지금 값은 새로 시작 (range는 시작값부터)
+    if (editing) goal.current = Number(current);
     const btn = $("#goalSave"); btn.disabled = true;
     try {
       if (cap === "image" && GOAL.file) {
@@ -1320,9 +1342,13 @@
   function openGoalAdd(g) {
     GOAL.id = g.id;
     $("#gaTitle").textContent = g.title;
-    $("#gaInfo").textContent = `지금 ${fmtNum(g.current)} / ${fmtNum(g.target)} ${g.unit}`;
+    const range = g.kind === "range";
+    GOAL.addKind = range ? "range" : "add";
+    $("#gaInfo").textContent = range ? `시작 ${fmtNum(g.start)} → 지금 ${fmtNum(g.current)} → 목표 ${fmtNum(g.target)}${g.unit}` : `지금 ${fmtNum(g.current)} / ${fmtNum(g.target)} ${g.unit}`;
+    $("#gaLabel").textContent = range ? "지금 값 (숫자)" : "오늘 한 양 (숫자)";
+    $("#ga-quick").hidden = range; $("#gaMinus").hidden = range; $("#gaPlus").hidden = range; $("#gaSet").hidden = !range;
     $("#ga-unit").textContent = g.unit;
-    $("#ga-amt").value = "";
+    $("#ga-amt").value = range ? String(g.current) : "";
     $("#gaErr").hidden = true;
     openSheet("goalAddSheet");
     setTimeout(() => $("#ga-amt").focus(), 50);
@@ -1335,14 +1361,15 @@
     ev.preventDefault();
     const v = $("#ga-amt").value.trim();
     const minus = ev.submitter && ev.submitter.id === "gaMinus";
-    if (!numOk(v, true)) { $("#gaErr").textContent = "0보다 큰 숫자로 적어주세요."; $("#gaErr").hidden = false; return; }
+    const range = GOAL.addKind === "range";
+    if (!numOk(v, !range)) { $("#gaErr").textContent = range ? "0 이상인 숫자로 적어주세요." : "0보다 큰 숫자로 적어주세요."; $("#gaErr").hidden = false; return; }
     const before = (S.goals.find((x) => x.id === GOAL.id) || {}).done;
     const btns = ev.currentTarget.querySelectorAll("button[type=submit]"); btns.forEach((b) => (b.disabled = true));
     try {
-      apply(await api("goalProgress", { id: GOAL.id, add: minus ? -Number(v) : Number(v) }));
+      apply(await api("goalProgress", range ? { id: GOAL.id, value: Number(v) } : { id: GOAL.id, add: minus ? -Number(v) : Number(v) }));
       closeSheets();
       const after = S.goals.find((x) => x.id === GOAL.id);
-      toast(after && after.done && !before ? "목표 달성! 배터리 100% 충전 완료 ⚡" : minus ? "뺐어요" : "기록했어요");
+      toast(after && after.done && !before ? "목표 달성! 100% 충전 완료 ⚡" : minus ? "뺐어요" : "기록했어요");
     } catch (e) { $("#gaErr").textContent = errText(e); $("#gaErr").hidden = false; }
     finally { btns.forEach((b) => (b.disabled = false)); }
   });

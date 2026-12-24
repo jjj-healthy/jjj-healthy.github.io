@@ -312,9 +312,13 @@
 <div class="scrim" id="goalSheet" hidden>
   <form class="sheet" id="goalForm" novalidate>
     <h3 id="goalTitle">새 목표</h3>
-    <label class="field"><span>목표 이름</span><input type="text" id="g-title" maxlength="30" placeholder="예: 스쿼트, 러닝, 물 마시기"></label>
+    <label class="field"><span>목표 이름</span><input type="text" id="g-title" maxlength="30" placeholder="예: 스쿼트, 러닝, 감량"></label>
+    <div class="rulegroup"><b>목표 종류</b></div>
+    <div class="seg two" id="g-kind" role="group" aria-label="목표 종류"><button type="button" data-v="add" aria-pressed="true">0부터 더해 가기</button><button type="button" data-v="range">시작값 → 목표값</button></div>
+    <p class="veil-note" id="g-kindNote"></p>
     <div class="pair">
-      <label class="field"><span>목표 수치 (숫자)</span><input type="number" id="g-target" min="0" step="any" inputmode="decimal" placeholder="예: 500"></label>
+      <label class="field" id="g-startField" hidden><span>시작값 (숫자)</span><input type="number" id="g-start" min="0" step="any" inputmode="decimal" placeholder="예: 60"></label>
+      <label class="field"><span id="g-targetLabel">목표 수치 (숫자)</span><input type="number" id="g-target" min="0" step="any" inputmode="decimal" placeholder="예: 500"></label>
       <label class="field"><span>단위</span><input type="text" id="g-unit" maxlength="10" placeholder="예: 회"></label>
     </div>
     <div class="unitchips" id="g-units"><button type="button" data-u="회">회</button><button type="button" data-u="분">분</button><button type="button" data-u="시간">시간</button><button type="button" data-u="km">km</button><button type="button" data-u="일">일</button><button type="button" data-u="kg">kg</button><button type="button" data-u="잔">잔</button></div>
@@ -333,7 +337,7 @@
       <input type="file" id="g-photo" accept="image/*" hidden>
       <p class="veil-note">가운데를 정사각형으로 잘라서 동그랗게 보여줘요. 나만 보기 목표의 사진은 친구에게 보이지 않아요.</p>
     </div>
-    <label class="field" id="g-currentField" hidden><span>지금까지 한 양 (잘못 넣었으면 여기서 고쳐요)</span><input type="number" id="g-current" min="0" step="any" inputmode="decimal"></label>
+    <label class="field" id="g-currentField" hidden><span id="g-currentLabel">지금까지 한 양 (잘못 넣었으면 여기서 고쳐요)</span><input type="number" id="g-current" min="0" step="any" inputmode="decimal"></label>
     <div class="rulegroup"><b>공개 범위</b></div>
     <div class="seg two" id="g-pub" role="group" aria-label="공개 범위"><button type="button" data-v="Y">친구 공개</button><button type="button" data-v="N" aria-pressed="true">나만 보기</button></div>
     <p class="veil-note" id="g-pubNote"></p>
@@ -350,7 +354,7 @@
   <form class="sheet" id="goalAddForm" novalidate>
     <h3 id="gaTitle">기록</h3>
     <p class="veil-note" id="gaInfo"></p>
-    <label class="field"><span>오늘 한 양 (숫자)</span>
+    <label class="field"><span id="gaLabel">오늘 한 양 (숫자)</span>
       <span class="amtrow"><input type="number" id="ga-amt" min="0" step="any" inputmode="decimal" placeholder="0"><b id="ga-unit"></b></span>
     </label>
     <div class="unitchips" id="ga-quick"><button type="button" data-n="1">+1</button><button type="button" data-n="5">+5</button><button type="button" data-n="10">+10</button><button type="button" data-n="50">+50</button></div>
@@ -358,6 +362,7 @@
     <div class="sheet-foot">
       <button type="submit" class="btn" id="gaMinus">빼기</button>
       <button type="submit" class="btn primary" id="gaPlus">더하기</button>
+      <button type="submit" class="btn primary" id="gaSet" hidden>저장</button>
     </div>
   </form>
 </div>
@@ -434,8 +439,9 @@
       <ul>
         <li><b>내 페이지 → + 목표 추가</b>에서 만들어요. 예: 스쿼트 500회, 러닝 50km, 물 100잔.</li>
         <li><b>목표 이름</b>, <b>목표 수치</b>(꼭 숫자), <b>단위</b>(회·분·km처럼 직접 적거나 버튼으로 골라요)를 정해요.</li>
+        <li><b>목표 종류</b>는 두 가지예요. <b>0부터 더해 가기</b>는 할 때마다 한 만큼 더해요(예: 스쿼트 500회). <b>시작값 → 목표값</b>은 시작과 목표를 정하고 기록할 때 <b>지금 값</b>을 적어요(예: 몸무게 60 → 55kg). 몸무게가 58kg이면 5kg 중 2kg을 뺐으니 40%예요. 숫자가 줄어드는 목표도 늘어나는 목표도 돼요.</li>
         <li>게이지 맨 위 동그라미에 넣을 것을 <b>이모지 · 글자(6자까지, 예: D-30) · 사진</b> 중에서 골라요. 사진은 가운데를 동그랗게 잘라서 보여줘요.</li>
-        <li>할 때마다 목표 카드의 <b>+ 기록</b>을 눌러 한 만큼 숫자를 더해요(+1·+5·+10·+50 버튼도 있어요). 잘못 넣었으면 같은 화면의 <b>빼기</b>, 또는 <b>수정</b>에서 ‘지금까지 한 양’을 고쳐요.</li>
+        <li>목표 카드의 <b>+ 기록</b>을 눌러요. 더해 가는 목표는 한 만큼 숫자를 더하고(+1·+5·+10·+50 버튼도 있어요, 잘못 넣었으면 <b>빼기</b>), 시작값 → 목표값 목표는 지금 값을 적고 <b>저장</b>해요. <b>수정</b>에서 지금 값을 직접 고칠 수도 있어요.</li>
         <li>세로 게이지가 아래에서 위로 차오르고, <b>100%</b>가 되면 초록색으로 바뀌며 달성이에요.</li>
         <li><b>공개 범위</b>: <b>친구 공개</b>면 친구도 목표 이름·수치·진행 상황을 다 봐요. <b>나만 보기</b>면 친구에게는 🔒 ‘비공개 목표’와 진행률(%)만 보이고, 이름·수치·이모지·사진은 안 보여요.</li>
         <li>목표는 한 사람당 10개까지 만들 수 있어요. 다 한 목표는 <b>삭제</b>로 정리해요.</li>

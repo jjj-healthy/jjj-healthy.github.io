@@ -14,7 +14,7 @@ const SHEETS = {
   settings: ['key', 'value'],
   reactions: ['id', 'entryId', 'memberId', 'emoji', 'createdAt'],
   inbody: ['id', 'memberId', 'date', 'weight', 'muscle', 'fatMass', 'fatPct', 'bmi', 'bmr', 'score', 'photoId', 'public', 'createdAt', 'updatedAt', 'pubFields'],
-  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId'],
+  goals: ['id', 'memberId', 'title', 'target', 'unit', 'current', 'public', 'createdAt', 'updatedAt', 'doneAt', 'emoji', 'capType', 'photoId', 'kind', 'start'],
 };
 // 개인 목표: 이름·목표 수치·단위는 직접 입력, 진행 수치는 숫자로 더해 감
 const MAX_GOALS = 10;
@@ -373,9 +373,13 @@ const ACTIONS = {
     if (!title) throw fail_('invalid', '목표 이름을 적어주세요.');
     if (!unit) throw fail_('invalid', '단위를 적어주세요. (예: 회, 분, km)');
     if (capType === 'text' && !emoji) throw fail_('invalid', '게이지에 넣을 글자를 적어주세요.');
-    const target = goalNum_(src.target, '목표 수치는', true);
+    // 목표 종류: add(0부터 더해 감) · range(시작값에서 목표값으로, 예: 몸무게 60 → 55)
+    const kind = src.kind === 'range' ? 'range' : 'add';
+    const target = goalNum_(src.target, kind === 'range' ? '목표값은' : '목표 수치는', kind !== 'range');
+    const start = kind === 'range' ? goalNum_(src.start, '시작값은', false) : 0;
+    if (kind === 'range' && start === target) throw fail_('invalid', '시작값과 목표값이 같아요. 다르게 적어주세요.');
     const hasCurrent = src.current !== undefined && src.current !== null && src.current !== '';
-    const current = hasCurrent ? goalNum_(src.current, '지금까지 한 양은', false) : null;
+    const current = hasCurrent ? goalNum_(src.current, kind === 'range' ? '지금 값은' : '지금까지 한 양은', false) : null;
     // 사진 업로드는 느리니까 잠금 밖에서 처리
     const newPhoto = capType === 'image' && src.photo && src.photo.data ? savePhoto_(me, src.photo) : '';
     let oldPhoto = '';
@@ -388,13 +392,15 @@ const ACTIONS = {
         let photoId = existing ? existing.photoId || '' : '';
         if (newPhoto || capType !== 'image') { oldPhoto = photoId; photoId = newPhoto; }
         if (capType === 'image' && !photoId) throw fail_('invalid', '게이지에 넣을 사진을 골라주세요.');
-        const cur = current !== null ? current : existing ? Number(existing.current) || 0 : 0;
+        // 새 range 목표는 지금 값 = 시작값에서 출발. 종류를 바꾸면 지금 값도 새로 시작
+        const sameKind = existing && (existing.kind || 'add') === kind;
+        const cur = current !== null ? current : sameKind ? Number(existing.current) || 0 : kind === 'range' ? start : 0;
         const row = {
           id: existing ? existing.id : 'g' + uid_(12), memberId: me.id, title, target: String(target), unit,
           current: String(cur), public: src.public ? 'Y' : '',
           createdAt: existing ? existing.createdAt : now, updatedAt: now,
-          doneAt: cur >= target ? (existing && existing.doneAt) || now : '',
-          emoji, capType, photoId,
+          doneAt: goalDone_(kind, start, target, cur) ? (existing && existing.doneAt) || now : '',
+          emoji, capType, photoId, kind, start: kind === 'range' ? String(start) : '',
         };
         writeRow_(t.sh, existing ? existing._row : null, SHEETS.goals.map((c) => row[c]));
       });
@@ -407,19 +413,26 @@ const ACTIONS = {
   },
 
   // 진행 수치 더하기 (빼려면 음수). 여러 기기에서 동시에 눌러도 서로 덮어쓰지 않게 서버에서 더함
+  // add 목표는 add만큼 더하고(빼려면 음수), range 목표는 value로 지금 값을 바꿈
   goalProgress: (me, req) => {
-    const add = Number(req.add);
-    if (!Number.isFinite(add) || add === 0 || Math.abs(add) > GOAL_MAX_NUM) throw fail_('invalid', '숫자를 확인해주세요.');
     withLock_(() => {
       const t = table_('goals');
       const r = ownEntry_(t, me, req.id, false);
       const target = Number(r.target) || 0;
-      const cur = Math.max(0, Math.round(((Number(r.current) || 0) + add) * 100) / 100);
+      const kind = r.kind === 'range' ? 'range' : 'add';
+      let cur;
+      if (kind === 'range') {
+        cur = goalNum_(req.value, '지금 값은', false);
+      } else {
+        const add = Number(req.add);
+        if (!Number.isFinite(add) || add === 0 || Math.abs(add) > GOAL_MAX_NUM) throw fail_('invalid', '숫자를 확인해주세요.');
+        cur = Math.max(0, Math.round(((Number(r.current) || 0) + add) * 100) / 100);
+      }
       const row = SHEETS.goals.map((c) => r[c]);
       const now = String(Date.now());
       row[SHEETS.goals.indexOf('current')] = String(cur);
       row[SHEETS.goals.indexOf('updatedAt')] = now;
-      row[SHEETS.goals.indexOf('doneAt')] = cur >= target ? r.doneAt || now : '';
+      row[SHEETS.goals.indexOf('doneAt')] = goalDone_(kind, Number(r.start) || 0, target, cur) ? r.doneAt || now : '';
       writeRow_(t.sh, r._row, row);
     });
     return stateFor_(me);
@@ -754,14 +767,25 @@ function goalNum_(v, label, positive) {
 }
 
 // 개인 목표: 내 것과 친구 공개 목표는 전부, 나만 보기 목표는 진행률(%)만 내려보냄
+// 진행률(0~100). range는 시작값에서 목표값까지 얼마나 왔는지 (줄이는 목표도 늘리는 목표도 같은 식)
+function goalPct_(kind, start, target, cur) {
+  const p = kind === 'range' ? (cur - start) / (target - start) : target > 0 ? cur / target : 0;
+  return Math.max(0, Math.min(100, Math.floor((Number.isFinite(p) ? p : 0) * 100 + 1e-9)));
+}
+function goalDone_(kind, start, target, cur) {
+  if (kind !== 'range') return cur >= target;
+  return target < start ? cur <= target : cur >= target;
+}
+
 function goalsOut_(me, ids) {
   return table_('goals').rows
-    .filter((r) => ids[r.memberId] && Number(r.target) > 0)
+    .filter((r) => ids[r.memberId] && r.target !== '' && (r.kind === 'range' ? Number(r.start) !== Number(r.target) : Number(r.target) > 0))
     .map((r) => {
-      const target = Number(r.target), current = Number(r.current) || 0;
-      const o = { id: r.id, memberId: r.memberId, pct: Math.min(100, Math.floor((current / target) * 100)), done: current >= target, at: Number(r.createdAt) || 0 };
+      const kind = r.kind === 'range' ? 'range' : 'add';
+      const target = Number(r.target), current = Number(r.current) || 0, start = Number(r.start) || 0;
+      const o = { id: r.id, memberId: r.memberId, pct: goalPct_(kind, start, target, current), done: goalDone_(kind, start, target, current), at: Number(r.createdAt) || 0 };
       const mine = r.memberId === me.id;
-      if (mine || r.public === 'Y') { o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
+      if (mine || r.public === 'Y') { o.kind = kind; if (kind === 'range') o.start = start; o.title = r.title; o.target = target; o.unit = r.unit; o.current = current; o.emoji = r.emoji || ''; o.cap = r.capType || 'emoji'; if (o.cap === 'image') o.photo = r.photoId || ''; }
       if (mine) o.public = r.public === 'Y';
       else if (r.public !== 'Y') o.private = true;
       return o;
@@ -1100,11 +1124,11 @@ function backup() {
     writeTab_(ss, '운동 기록', tabs.entries);
     writeTab_(ss, '인바디', tabs.inbody);
     writeTab_(ss, '몸 정보', tabs.body);
-    writeTab_(ss, '목표', [['목표', '게이지 캡', '목표 수치', '단위', '지금까지', '진행률', '공개', '달성일']].concat(
+    writeTab_(ss, '목표', [['목표', '게이지 캡', '시작값', '목표 수치', '단위', '지금 값', '진행률', '공개', '달성일']].concat(
       table_('goals').rows.filter((g) => g.memberId === m.id).map((g) => {
-        const t = Number(g.target) || 0, c = Number(g.current) || 0;
+        const t = Number(g.target) || 0, c = Number(g.current) || 0, k = g.kind === 'range' ? 'range' : 'add', st = Number(g.start) || 0;
         const day = g.doneAt ? Utilities.formatDate(new Date(Number(g.doneAt)), Session.getScriptTimeZone(), 'yyyy-MM-dd') : '';
-        return [g.title, g.capType === 'image' ? 'https://drive.google.com/file/d/' + (copies[g.photoId] || g.photoId) + '/view' : g.emoji || '', t, g.unit, c, t ? Math.min(100, Math.floor((c / t) * 100)) + '%' : '', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
+        return [g.title, g.capType === 'image' ? 'https://drive.google.com/file/d/' + (copies[g.photoId] || g.photoId) + '/view' : g.emoji || '', k === 'range' ? st : '', t, g.unit, c, goalPct_(k, st, t, c) + '%', g.public === 'Y' ? '친구 공개' : '나만 보기 (진행률만 공개)', day];
       })));
     dropDefaultTab_(ss);
 

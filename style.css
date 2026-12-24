@@ -689,3 +689,6 @@ button.passchip { cursor: pointer; }
 .mcard.big .mwho .motto.inline { flex: none; }
 .mcard.big .mwho .name { flex-wrap: nowrap; }
 .calmonth { padding: 14px 16px 0; font-family: var(--font-display); font-size: 20px; }
+.gnum b { color: var(--ink); font-weight: 700; }
+#g-startField[hidden] { display: none; }
+#goalForm .pair { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
