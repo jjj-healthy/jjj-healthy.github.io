@@ -659,9 +659,9 @@ button.passchip { cursor: pointer; }
 .cgempty { margin: 0; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 
 /* 멤버 카드: 한 장씩 넘기기 */
-.mpager { display: flex; align-items: flex-start; transition: height .25s ease; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-top: 1px solid var(--line); }
+.mpager { display: flex; align-items: flex-start; transition: height .25s ease; overflow-x: auto; -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; border-top: 1px solid var(--line); }
 .mpager::-webkit-scrollbar { display: none; }
-.mcard.big { flex: 0 0 100%; max-width: none; scroll-snap-align: start; scroll-snap-stop: always; border: 0; border-radius: 0; background: none; padding: 16px; gap: 12px; }
+.mcard.big { flex: 0 0 100%; width: 100%; box-sizing: border-box; max-width: none; scroll-snap-align: start; scroll-snap-stop: always; border: 0; border-radius: 0; background: none; padding: 16px; gap: 12px; }
 .mcard.big.mine { border: 0; }
 .mcard.big .mtop { justify-content: flex-start; gap: 12px; }
 .mcard.big .mtop .avatar { width: 48px; height: 48px; font-size: 20px; }

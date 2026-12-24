@@ -1746,15 +1746,24 @@
     const card = pg.children[S.cardIdx || 0];
     if (card) pg.style.height = card.offsetHeight + "px";
   }
-  // 멤버 카드 넘기기: 넘긴 카드 번호를 기억하고 아래 점 표시를 맞춤
+  // 멤버 카드 넘기기: 넘기는 동안에는 점 표시만 바꾸고, 손을 떼고 멈춘 뒤에 높이를 맞춤.
+  // (넘기는 중에 높이를 바꾸면 아이폰 사파리가 카드 맞춤을 멈춰서 두 카드 사이에 걸림)
+  // 멈춘 자리가 카드 경계가 아니면 가장 가까운 카드로 다시 맞춤
+  let pagerTimer;
   document.addEventListener("scroll", (ev) => {
     const pg = ev.target;
     if (!(pg instanceof HTMLElement) || pg.id !== "mpager" || !pg.clientWidth) return;
-    const i = Math.round(pg.scrollLeft / pg.clientWidth);
-    if (i === S.cardIdx) return;
-    S.cardIdx = i;
-    fitPager(pg);
-    document.querySelectorAll(".mdots button").forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+    const i = Math.max(0, Math.min(pg.children.length - 1, Math.round(pg.scrollLeft / pg.clientWidth)));
+    if (i !== S.cardIdx) {
+      S.cardIdx = i;
+      document.querySelectorAll(".mdots button").forEach((b, k) => b.setAttribute("aria-selected", String(k === i)));
+    }
+    clearTimeout(pagerTimer);
+    pagerTimer = setTimeout(() => {
+      const want = S.cardIdx * pg.clientWidth;
+      if (Math.abs(pg.scrollLeft - want) > 2) pg.scrollTo({ left: want, behavior: "smooth" });
+      else fitPager(pg);
+    }, 160);
   }, true);
   $("#board").addEventListener("click", (ev) => {
     const b = ev.target.closest("[data-card]"); if (!b) return;
